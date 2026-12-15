@@ -44,7 +44,7 @@ class Settings:
     max_turns: int = 20          # model calls per run, in every configuration
     observation_chars: int = 2500
     seed: int = 0
-    budget: Budget = field(default_factory=lambda: Budget(max_tokens=250_000, max_seconds=1800))
+    budget: Budget = field(default_factory=lambda: Budget(max_tokens=100_000, max_seconds=1800))
 
 
 @dataclass
@@ -152,6 +152,17 @@ def _window(messages: list[dict], start: int, limit: int) -> int:
     return start
 
 
+def _describe_edit(tool: str, args: dict) -> str:
+    """One line for the handoff note's list of what was done."""
+    def first(text: str) -> str:
+        line = next((x.strip() for x in text.splitlines() if x.strip()), "")
+        return line[:60] + ("..." if len(line) > 60 else "")
+    if tool == "replace_in_file":
+        return f"edited {args['path']}: `{first(args['old'])}` -> `{first(args['new'])}`"
+    return {"write_file": f"rewrote {args['path']}", "append_file": f"appended to {args['path']}",
+            "delete_file": f"deleted {args['path']}"}[tool]
+
+
 class GateRejected(ToolError):
     pass
 
@@ -210,7 +221,7 @@ def build(features: Features, settings: Settings, policy: Policy, workspace: Wor
         if len(obs) > settings.observation_chars:
             obs = obs[: settings.observation_chars] + f"\n... ({len(obs) - settings.observation_chars} more characters cut)"
         messages = [*state.messages, {"role": "user", "content": f"Observation:\n{obs}"}]
-        return {**upd, "messages": messages, "seconds": upd.get("seconds", state.seconds) + time.monotonic() - t0}
+        return {**upd, "messages": messages, "seconds": state.seconds + time.monotonic() - t0}
 
     def _run_tool(state: AgentState, ctx: Context, tool: str, args: dict, oplog: OpLog) -> tuple[str, dict]:
         upd: dict = {}
@@ -263,7 +274,7 @@ def build(features: Features, settings: Settings, policy: Policy, workspace: Wor
         upd["replayed_ops"] = state.replayed_ops + replayed
         if not result["ok"]:
             return f"Error: {result['output']}", upd
-        return result["output"], {**upd, "done": [*state.done, f"{tool} {args['path']}"]}
+        return result["output"], {**upd, "done": [*state.done, _describe_edit(tool, args)]}
 
     def handoff(state: AgentState, ctx: Context) -> dict:
         note = HandoffNote(state.goal, state.done, state.failing_tests, state.last_plan, state.resets + 1)

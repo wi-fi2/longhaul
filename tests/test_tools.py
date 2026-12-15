@@ -49,3 +49,15 @@ def test_gates():
     check = gates.schema({"path": 1, "extra": "x"}, {"path": str, "old": str})
     assert not check.ok and "missing 'old'" in check.detail and "'path' must be str" in check.detail and "extra" in check.detail
     assert gates.exit_code(["python3", "-c", "raise SystemExit(3)"], ".").ok is False
+
+
+def test_replace_tolerates_wrong_indentation_when_the_match_is_unique(ws):
+    before = (ws.root / "shop/cart.py").read_text()
+    assert "        if left > 0:\n            self.lines[sku] = left\n" in before
+    old = "if left > 0:\n    self.lines[sku] = left\n"  # copied with the method's indentation dropped
+    new = "if left > 0:\n    self.lines[sku] = left  # fixed\n"
+    plan = ws.plan_write("replace_in_file", {"path": "shop/cart.py", "old": old, "new": new})
+    assert "        if left > 0:\n            self.lines[sku] = left  # fixed\n" in plan["content"]
+    assert plan["content"].count("\n") == before.count("\n")
+    with pytest.raises(ToolError, match="not found"):  # ambiguous or absent blocks still fail
+        ws.plan_write("replace_in_file", {"path": "shop/cart.py", "old": "return\n", "new": ""})

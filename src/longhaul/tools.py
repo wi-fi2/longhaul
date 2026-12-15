@@ -51,6 +51,34 @@ class TestRun:
     failing: list[str]
 
 
+def replace_ignoring_indent(text: str, old: str, new: str) -> str | None:
+    """Replace the one block of whole lines that matches `old` up to indentation, re-indenting `new` to fit.
+
+    Small models often get the indentation of a method body wrong when they copy it; the match is
+    still unambiguous if exactly one block of lines has the same stripped content.
+    """
+    old_lines = [line for line in old.splitlines() if line.strip()]
+    if not old_lines:
+        return None
+    lines = text.splitlines(keepends=True)
+    key = [line.strip() for line in old_lines]
+    starts = [i for i in range(len(lines)) if [x.strip() for x in lines[i:i + len(key)]] == key]
+    if len(starts) != 1:
+        return None
+    start = starts[0]
+    indent = len(lines[start]) - len(lines[start].lstrip())
+    shift = indent - (len(old_lines[0]) - len(old_lines[0].lstrip()))
+
+    def fit(line: str) -> str:
+        if not line.strip():
+            return line
+        lead = len(line) - len(line.lstrip())
+        return " " * max(0, lead + shift) + line.lstrip()
+
+    body = "".join(fit(line) + "\n" for line in new.splitlines())
+    return "".join(lines[:start]) + body + "".join(lines[start + len(key):])
+
+
 def _sha(text: str | None) -> str | None:
     return None if text is None else hashlib.sha256(text.encode()).hexdigest()
 
@@ -111,11 +139,14 @@ class Workspace:
             return None
         if tool == "replace_in_file":
             count = current.count(args["old"])
-            if count == 0:
-                raise ToolError(f"{path}: the text to replace was not found (it must match exactly, including indentation)")
+            if count == 1:
+                return current.replace(args["old"], args["new"], 1)
             if count > 1:
                 raise ToolError(f"{path}: the text to replace occurs {count} times; include more lines to make it unique")
-            return current.replace(args["old"], args["new"], 1)
+            loose = replace_ignoring_indent(current, args["old"], args["new"])
+            if loose is None:
+                raise ToolError(f"{path}: the text to replace was not found; copy it exactly from read_file, without line numbers")
+            return loose
         raise ToolError(f"{tool} is not a write tool")
 
     def plan_write(self, tool: str, args: dict) -> dict:

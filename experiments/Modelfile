@@ -1,0 +1,9 @@
+# The model every configuration of the study used: Qwen2.5-Coder-7B-Instruct, Q4_K_M, from the
+# Ollama library tag qwen2.5-coder:7b-instruct-q4_K_M (manifest dae161e27b0e, weights blob
+# sha256:60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463), with an 8k context.
+# Ollama's OpenAI-compatible endpoint ignores num_ctx in requests, so it is set here.
+#
+#   ollama pull qwen2.5-coder:7b-instruct-q4_K_M
+#   ollama create longhaul-qwen2.5-coder-7b -f experiments/Modelfile
+FROM qwen2.5-coder:7b-instruct-q4_K_M
+PARAMETER num_ctx 8192

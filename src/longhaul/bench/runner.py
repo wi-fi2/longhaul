@@ -2,7 +2,8 @@
 
 The results file doubles as the bench's checkpoint: episodes already in it are skipped, so a run
 that was stopped (or that hit a rate limit) continues where it left off. Episodes are ordered
-trial-major, so a partial run still holds every configuration on the same tasks.
+task-major (every trial and configuration of a task before the next task, configurations
+interleaved within a trial), so a run cut short still holds complete k-trial sets on its tasks.
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ def read_results(path: Path) -> list[dict]:
 def run_bench(tasks: list[str], configs: list[str], k: int, base: RunSpec, out: Path, run_root: Path,
               workers: int = 1, keep_runs: bool = True, log: Callable[[str], None] = print) -> list[dict]:
     done = {(r["task"], r["config"], r["trial"]) for r in read_results(out) if "error" not in r}
-    jobs = [(trial, task, config) for trial in range(k) for task in tasks for config in configs
+    jobs = [(trial, task, config) for task in tasks for trial in range(k) for config in configs
             if (task, config, trial) not in done]
     log(f"{len(done)} episodes already in {out}; {len(jobs)} to run")
     lock = threading.Lock()

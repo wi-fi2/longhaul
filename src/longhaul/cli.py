@@ -63,7 +63,8 @@ def cmd_tasks(args: argparse.Namespace) -> int:
         return 0
     for i in range(args.n):
         task = task_from_id(f"{args.seed}-{i:03d}" + (f"-b{args.bugs.replace('-', '')}" if args.bugs != "2-4" else ""))
-        print(f"{task.id}  {len(task.bugs)} bugs  {', '.join(task.bugs)}")
+        noun = "bug" if len(task.bugs) == 1 else "bugs"
+        print(f"{task.id}  {len(task.bugs)} {noun}  {', '.join(task.bugs)}")
     return 0
 
 
@@ -119,7 +120,9 @@ def cmd_crash(args: argparse.Namespace) -> int:
     for task in _task_ids(args):
         base = RunSpec(task=task, config="full", agent=args.agent, llm=_llm(args), script={"changelog": True})
         seen = reference_steps(base, root / task / "reference")
-        for n, (point, step) in enumerate(plan_crashes(seen, args.crashes, seed=zlib.crc32(task.encode()) + args.seed)):
+        plan = [(p, s) for p, steps in sorted(seen.items()) for s in sorted(steps)] if args.exhaustive \
+            else plan_crashes(seen, args.crashes, seed=zlib.crc32(task.encode()) + args.seed)
+        for n, (point, step) in enumerate(plan):
             for mode in args.modes.split(","):
                 spec = dataclasses.replace(base, features={"oplog": mode == "oplog"})
                 if (task, mode == "oplog", point, step) in done:
@@ -229,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             p.add_argument("--crashes", type=int, default=3, help="crashes per task (each a separate episode)")
             p.add_argument("--modes", default="oplog,naive")
+            p.add_argument("--exhaustive", action="store_true", help="every crash point at every step it is reached")
         p.set_defaults(fn=fn)
 
     p = sub.add_parser("report", help="summarise results JSONL files")

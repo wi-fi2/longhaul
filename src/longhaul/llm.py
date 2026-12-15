@@ -33,7 +33,7 @@ class ChatClient:
     api_key_env: str | None = None
     temperature: float = 0.7
     top_p: float = 0.8
-    max_tokens: int = 1024
+    max_tokens: int = 512
     timeout: float = 600
     retries: int = 4
 

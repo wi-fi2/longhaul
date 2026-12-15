@@ -41,7 +41,7 @@ CONFIGS = {
 @dataclass(frozen=True)
 class Settings:
     context_tokens: int = 4000   # the window every configuration works within
-    max_turns: int = 20          # model calls per run, in every configuration
+    max_turns: int = 16          # model calls per run, in every configuration
     observation_chars: int = 2500
     seed: int = 0
     budget: Budget = field(default_factory=lambda: Budget(max_tokens=100_000, max_seconds=1800))
@@ -76,7 +76,7 @@ class Policy(Protocol):
 
 SYSTEM = """You are fixing bugs in a small Python repository. Work one step at a time.
 
-Reply with one or two sentences saying what you will do next, then exactly one tool call in this form:
+Reply with one short sentence saying what you will do next, then exactly one tool call in this form:
 
 <tool name="read_file">
 <path>shop/money.py</path>

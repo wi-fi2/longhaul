@@ -118,7 +118,9 @@ def cmd_crash(args: argparse.Namespace) -> int:
     out, root = Path(args.out), Path(args.runs_dir)
     done = {(r["task"], r["oplog"], r["point"], r["step"]) for r in read_results(out)}
     for task in _task_ids(args):
-        base = RunSpec(task=task, config="full", agent=args.agent, llm=_llm(args), script={"changelog": True})
+        # The scripted agent's plan grows with the bug count, so it gets room past the study's turn cap.
+        settings = {"max_turns": 40} if args.agent == "scripted" else {}
+        base = RunSpec(task=task, config="full", agent=args.agent, llm=_llm(args), script={"changelog": True}, settings=settings)
         seen = reference_steps(base, root / task / "reference")
         plan = [(p, s) for p, steps in sorted(seen.items()) for s in sorted(steps)] if args.exhaustive \
             else plan_crashes(seen, args.crashes, seed=zlib.crc32(task.encode()) + args.seed)

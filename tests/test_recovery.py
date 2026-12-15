@@ -17,7 +17,8 @@ TASK = "0-004"  # two bugs, so the sweep stays fast
 
 
 def spec(oplog: bool = True) -> RunSpec:
-    return RunSpec(task=TASK, config="full", features={"oplog": oplog, "interrupts": False}, script={"changelog": True})
+    return RunSpec(task=TASK, config="full", features={"oplog": oplog, "interrupts": False}, script={"changelog": True},
+                   settings={"max_turns": 40})
 
 
 def files(root: Path) -> dict[str, str]:

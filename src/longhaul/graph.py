@@ -121,8 +121,7 @@ class Runner(Generic[S]):
 
     def start(self, state: S, run_id: str | None = None, meta: dict | None = None) -> Result[S]:
         run_id = run_id or uuid.uuid4().hex[:12]
-        self.store.create_run(run_id, meta or {})
-        self.store.save(Checkpoint(run_id, 0, None, self.graph.entry, dataclasses.asdict(state), {}))
+        self.store.create_run(run_id, meta or {}, Checkpoint(run_id, 0, None, self.graph.entry, dataclasses.asdict(state), {}))
         return self._loop(run_id)
 
     def resume(self, run_id: str, answer: Any = _MISSING) -> Result[S]:

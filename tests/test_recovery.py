@@ -89,3 +89,52 @@ def test_a_real_kill_9_between_a_committed_append_and_its_checkpoint(reference, 
     record = crash_episode(spec(oplog), tmp_path / "run", "after_effect", act_step)
     assert record["crashed"] and record["completed"]
     assert (record["duplicated_writes"], record["changelog_duplicates"]) == ((0, 0) if oplog else (1, 1))
+
+
+def _supervise(run_dir: Path, spec_path: Path) -> str:
+    """What a process supervisor would do after a crash: resume the run if it exists, start it if not."""
+    from longhaul.bench.crash import _cli
+    from longhaul.checkpoint import Store
+
+    for _ in range(10):
+        runs = []
+        if (run_dir / "longhaul.db").exists():
+            store = Store(run_dir / "longhaul.db")
+            runs = store.runs()
+            store.close()
+        if runs and runs[-1]["status"] == "done":
+            return "done"
+        args = ["resume", "--dir", str(run_dir)] if runs else ["run", "--dir", str(run_dir), "--spec", str(spec_path), "--run-id", "r"]
+        _cli([*args, "--auto-approve"])
+    return "gave up"
+
+
+def test_sigkill_at_a_random_moment_on_a_timer(reference, tmp_path):
+    """No named crash point: kill -9 after a random delay, wherever the process happens to be."""
+    import os
+    import random
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    _, want, _ = reference
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(json.dumps(spec().__dict__))
+    t0 = time.monotonic()
+    assert _supervise(tmp_path / "timing", spec_path) == "done"
+    duration = time.monotonic() - t0
+    rng, killed = random.Random(0), 0
+    for i in range(8):
+        run_dir = tmp_path / f"kill{i}"
+        proc = subprocess.Popen([sys.executable, "-m", "longhaul", "run", "--dir", str(run_dir), "--spec", str(spec_path),
+                                 "--run-id", "r", "--auto-approve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(rng.uniform(0, duration))
+        if proc.poll() is None:
+            os.kill(proc.pid, signal.SIGKILL)
+            killed += 1
+        proc.wait()
+        assert _supervise(run_dir, spec_path) == "done", i
+        assert files(run_dir / "workspace") == want, i
+        assert max(keys(run_dir).values()) == 1, i
+    assert killed >= 4  # most delays land before the run ends

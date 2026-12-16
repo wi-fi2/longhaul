@@ -113,3 +113,16 @@ def test_resume_after_a_crash_at_a_checkpoint_matches_an_uninterrupted_run(tmp_p
         counter().compile(Store(tmp_path / "db")).start(S(), run_id="a")
     result = counter().compile(Store(tmp_path / "db")).resume("a")
     assert (result.status, result.state.n, result.state.log) == ("done", 3, [1, 2, 3])
+
+
+def test_a_run_and_its_first_checkpoint_are_created_together():
+    @dataclass
+    class Bad:
+        value: object = None
+
+    g = Graph(Bad).add_node("a", lambda s, ctx: {}).add_edge("a", END).set_entry("a")
+    store = Store()
+    with pytest.raises(TypeError):  # the first checkpoint cannot be written ...
+        g.compile(store).start(Bad(value=object()), run_id="r")
+    assert store.runs() == []  # ... so no run row is left behind without one
+    assert g.compile(store).start(Bad(), run_id="r").status == "done"  # and the id is free for a fresh start

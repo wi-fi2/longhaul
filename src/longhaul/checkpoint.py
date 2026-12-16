@@ -82,9 +82,14 @@ class Store:
         self.conn.close()
 
     # runs -------------------------------------------------------------------------------------
-    def create_run(self, run_id: str, meta: dict) -> None:
+    def create_run(self, run_id: str, meta: dict, first: Checkpoint) -> None:
+        """Create the run and its first checkpoint in one transaction: a run row always has a checkpoint to resume from."""
         now = time.time()
-        self.conn.execute("INSERT INTO runs VALUES (?, ?, 'running', NULL, NULL, ?, ?)", (run_id, json.dumps(meta), now, now))
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+            self.conn.execute("INSERT INTO runs VALUES (?, ?, 'running', NULL, NULL, ?, ?)", (run_id, json.dumps(meta), now, now))
+            self.conn.execute("INSERT INTO checkpoints VALUES (?, ?, ?, ?, ?, ?, ?)",
+                              (run_id, first.step, first.node, first.next, json.dumps(first.state), json.dumps(first.visits), now))
 
     def run(self, run_id: str) -> dict:
         row = self.conn.execute("SELECT meta, status, interrupt, resume FROM runs WHERE run_id = ?", (run_id,)).fetchone()

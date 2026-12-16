@@ -12,6 +12,8 @@ it, so `resume` rebuilds the same agent in a fresh process.
 from __future__ import annotations
 
 import dataclasses
+import os
+import shutil
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,8 +72,11 @@ class Session:
     @classmethod
     def create(cls, spec: RunSpec, run_dir: str | Path) -> Session:
         run_dir = Path(run_dir)
-        if not (run_dir / "workspace").exists():
-            materialize(task_from_id(spec.task), run_dir / "workspace")
+        if not (run_dir / "workspace").exists():  # built aside and renamed, so a kill never leaves half a workspace
+            tmp = run_dir / "workspace.partial"
+            shutil.rmtree(tmp, ignore_errors=True)
+            materialize(task_from_id(spec.task), tmp)
+            os.replace(tmp, run_dir / "workspace")
         return cls(run_dir, {"spec": dataclasses.asdict(spec), "trace_id": uuid.uuid4().hex})
 
     def start(self, run_id: str | None = None) -> Result[AgentState]:

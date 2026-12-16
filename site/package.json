@@ -1,0 +1,20 @@
+{
+  "name": "longhaul-site",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/build-data.mjs",
+    "build": "node scripts/build-data.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/red-hat-display": "^5.3.1",
+    "@fontsource-variable/red-hat-mono": "^5.3.1"
+  }
+}

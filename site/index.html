@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>longhaul: a flight recorder for crashing coding agents</title>
+<meta name="description" content="A durable harness for long-running coding agents, killed {{kills}} times mid-step: {{oplogDup}} writes applied twice with the operation log, {{naiveDup}} without. Plus a controlled study where the harness did not move pass^3.">
+<meta name="theme-color" content="#0F1720">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="longhaul: killed {{kills}} times mid-step, no write landed twice">
+<meta property="og:description" content="SIGKILL-and-resume runs at {{points}} crash points: {{oplogDup}} double writes with the operation log, {{naiveDup}} without. And an honest null on pass^3.">
+<meta property="og:url" content="https://wi-fi2.github.io/longhaul/">
+<meta property="og:image" content="https://wi-fi2.github.io/longhaul/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://wi-fi2.github.io/longhaul/">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#top" aria-label="longhaul, back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h6l2-6 4 12 2-6h6"/></svg>longhaul</a>
+  <nav aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#try">Try it</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#limits">Limits</a><a href="https://github.com/wi-fi2/longhaul">Code</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero" id="top" aria-labelledby="hero-h">
+  <p class="kicker">longhaul is a small, durable harness for long-running coding agents. This page is its crash log.</p>
+  <h1 id="hero-h">Killed <a class="num" href="{{src_crash_analysis}}">{{kills}}</a> times mid-step. Not one write landed twice.</h1>
+  <p class="lede">A scripted agent was sent <code>SIGKILL</code> at <a class="num" href="{{src_crash_analysis}}">{{points}}</a> named points inside a step, then resumed from disk. With the operation log, <a class="num" href="{{src_crash_analysis}}">{{oplogDup}}</a> of {{kills}} runs applied a write twice. With the same SQLite checkpoints and no log, <a class="num bad" href="{{src_crash_analysis}}">{{naiveDup}}</a> did: <a class="num" href="{{src_crash_analysis}}">{{changelogDup}}</a> repeated changelog appends and <a class="num" href="{{src_crash_analysis}}">{{codeDup}}</a> repeated lines of code.</p>
+
+  <figure class="recorder" aria-labelledby="rec-cap">
+    <ol class="strip">
+{{frag:heroStrip}}
+    </ol>
+    <figcaption id="rec-cap">One agent step, in order. A cross marks a point where a kill without the operation log led to a repeated write. Kills are summed over the random study ({{randTasks}} tasks × {{randCrashes}} crashes) and the exhaustive one (every point at every step of {{exhTasks}} tasks). <a href="{{src_crash_analysis}}">Source: results/crash_analysis.json</a></figcaption>
+  </figure>
+
+  <p class="also">The other result is a null. Across {{nEpisodes}} episodes of a 7B model, no harness setting moved pass^3 off <a class="num" href="{{src_study_summary}}">{{passkAll}}</a> tasks. <a href="#results">Read both results</a></p>
+</section>
+
+<section id="problem" aria-labelledby="problem-h">
+  <h2 id="problem-h">A crash between the write and the checkpoint</h2>
+  <div class="prose">
+    <p>A coding agent that runs for an hour will be killed at some point: an out-of-memory kill, a deploy, a laptop lid. Checkpointing after every step is the usual answer, and it covers most of the step. It does not cover the moment after a tool has changed a file and before the checkpoint that records it.</p>
+    <p>Resume from there and the step runs again. A file edit that replaces text usually fails harmlessly the second time. An append does not: the line goes in twice. An insert does not either: the code gets the same line twice, and the tests may still pass.</p>
+  </div>
+  <div class="window" role="img" aria-label="One step: model reply, intent, write, receipt, checkpoint. The danger window runs from the write to the checkpoint.">
+    <span>model reply</span><span>intent</span><span class="w">write</span><span class="w">receipt</span><span>checkpoint</span>
+    <i class="bracket">danger window: the effect is on disk, the checkpoint does not know</i>
+  </div>
+</section>
+
+<section id="try" aria-labelledby="try-h">
+  <h2 id="try-h">Replay a crash</h2>
+  <p class="sub">Pick a task, a crash point and a step. Both lanes are the same run killed at the same place: one with the operation log, one without. Arrow keys move around the crash map.</p>
+  <div id="explorer" class="tool" data-lazy="explorer">
+    <p class="loading">The crash explorer loads when you scroll here.</p>
+    <noscript><p>The explorer needs JavaScript. The tables under Results carry the same totals.</p></noscript>
+  </div>
+
+  <h3 class="tool-h">Every episode of the study</h3>
+  <p class="sub">{{nTasks}} tasks × {{k}} trials × {{nConfigs}} harness configurations, each added to the one before. A filled dot passed the hidden tests. If the harness helped, the right-hand blocks would be fuller than the left.</p>
+  <div id="matrix" class="tool" data-lazy="matrix">
+    <p class="loading">The episode matrix loads when you scroll here.</p>
+  </div>
+</section>
+
+<section id="how" aria-labelledby="how-h">
+  <h2 id="how-h">How it works</h2>
+  <div class="how">
+    <article>
+      <h3>A state graph, checkpointed every step</h3>
+      <p>The agent is a typed graph: think (a model call), act (a tool call), handoff (reset the context to a note), end. After every node the whole state and the name of the next node go into SQLite in one transaction (WAL, <code>synchronous=FULL</code>). A run killed anywhere resumes from the last committed step. Interrupts re-run the node with the human's answer, as LangGraph's <code>interrupt()</code> does.</p>
+      <p class="files"><a href="{{src_graph}}">graph.py</a> <a href="{{src_checkpoint}}">checkpoint.py</a></p>
+    </article>
+    <article>
+      <h3>An intent and a receipt around every side effect</h3>
+      <ol class="seq">
+        <li><b>Intent.</b> Before the tool runs, commit an operation id (step plus tool), the arguments and the exact plan.</li>
+        <li><b>Effect.</b> Apply the plan, with an idempotency key derived from the operation id.</li>
+        <li><b>Receipt.</b> Commit the result.</li>
+      </ol>
+      <p>On resume, a receipt means the effect happened: return the recorded result and skip the tool. An intent with no receipt means it may have happened: apply the same plan again.</p>
+      <p class="files"><a href="{{src_effects}}">effects.py</a></p>
+    </article>
+    <article>
+      <h3>Writes as compare-and-swap plans</h3>
+      <pre><code>plan = (path, hash_before, hash_after, content)
+
+apply(plan):
+  file hash == hash_after   → do nothing
+  file hash == hash_before  → write content
+  anything else             → refuse</code></pre>
+      <p>Applying a plan twice has the effect of applying it once. That, plus the log, is what the crash numbers rest on. The idempotency key goes into the write log but nothing checks it.</p>
+      <p class="files"><a href="{{src_tools}}">tools.py</a></p>
+    </article>
+  </div>
+</section>
+
+<section id="results" aria-labelledby="results-h">
+  <h2 id="results-h">Results</h2>
+
+  <h3>Crash recovery</h3>
+  <div class="table-wrap">
+  <table>
+    <caption>Runs killed with <code>SIGKILL</code> and resumed until done. <a href="{{src_crash_analysis}}">Source</a></caption>
+    <thead><tr><th scope="col">study</th><th scope="col">mode</th><th scope="col">completed</th><th scope="col">wrote twice</th><th scope="col">tokens re-spent</th></tr></thead>
+    <tbody>
+      <tr><th scope="row" rowspan="2">random: {{randTasks}} tasks × {{randCrashes}} crashes</th><td>op log</td><td>{{randOplogDone}}</td><td class="good">{{randOplogDup}}</td><td>{{randOplogTok}}</td></tr>
+      <tr><td>no log</td><td>{{randNaiveDone}}</td><td class="badc">{{randNaiveDup}} ({{randNaiveCl}} changelog, {{randNaiveCode}} code)</td><td>{{randNaiveTok}}</td></tr>
+      <tr><th scope="row" rowspan="2">exhaustive: {{exhTasks}} tasks, every point × step</th><td>op log</td><td>{{exhOplogDone}}</td><td class="good">{{exhOplogDup}}</td><td>{{exhOplogTok}}</td></tr>
+      <tr><td>no log</td><td>{{exhNaiveDone}}</td><td class="badc">{{exhNaiveDup}} (all changelog)</td><td>{{exhNaiveTok}}</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="table-wrap">
+  <table class="narrow">
+    <caption>The same {{kills}} kills by crash point. <a href="{{src_crash_analysis}}">Source</a></caption>
+    <thead><tr><th scope="col">crash point</th><th scope="col">kills</th><th scope="col">wrote twice, op log</th><th scope="col">wrote twice, no log</th></tr></thead>
+    <tbody>{{frag:crashTable}}</tbody>
+  </table>
+  </div>
+  <p class="note">With the operation log the only re-spent tokens are model replies that arrived just before the kill, before their receipt. Scripted-agent token counts are estimates (characters ÷ 3). With the study's real model ({{llmTasks}} tasks × {{llmCrashes}} crashes, {{llmEpisodes}} episodes per mode) the op log completed {{llmOplogDone}} with {{llmOplogTok}} tokens re-spent, and no log completed {{llmNaiveDone}} with {{llmNaiveTok}}: too few runs for a rate. <a href="{{src_crash_llm}}">Source</a></p>
+
+  <h3>Does the harness matter? The study</h3>
+  <p class="prose"><a href="{{src_study_doc}}">Setup</a>: one pinned model (Qwen2.5-Coder-7B, Q4_K_M, Ollama on a 16 GB M1), {{nTasks}} generated repair tasks, {{k}} trials each, 16 turns, a 4,000-token context. Each configuration adds to the one before.</p>
+  <div class="table-wrap">
+  <table>
+    <caption>{{nEpisodes}} episodes, 95% intervals in brackets. <a href="{{src_study_summary}}">Source</a></caption>
+    <thead><tr><th scope="col">config</th><th scope="col">pass^3</th><th scope="col">pass@1</th><th scope="col">tokens / episode</th><th scope="col">turns</th><th scope="col">episodes where a gate fired</th></tr></thead>
+    <tbody>{{frag:studyTable}}</tbody>
+  </table>
+  </div>
+  <figure class="chart-fig">
+    {{frag:pass1Chart}}
+    <figcaption>pass@1 with 95% intervals. Every interval overlaps every other. <a href="{{src_study_summary}}">Source</a></figcaption>
+    <details><summary>Show the data as a table</summary>
+      <table class="mini"><thead><tr><th scope="col">config</th><th scope="col">pass@1</th><th scope="col">low</th><th scope="col">high</th></tr></thead>
+      <tbody><tr><th scope="row">bare</th><td>{{p1_bare}}</td><td>{{p1lo_bare}}</td><td>{{p1hi_bare}}</td></tr><tr><th scope="row">gates</th><td>{{p1_gates}}</td><td>{{p1lo_gates}}</td><td>{{p1hi_gates}}</td></tr><tr><th scope="row">handoff</th><td>{{p1_handoff}}</td><td>{{p1lo_handoff}}</td><td>{{p1hi_handoff}}</td></tr><tr><th scope="row">full</th><td>{{p1_full}}</td><td>{{p1lo_full}}</td><td>{{p1hi_full}}</td></tr></tbody></table>
+    </details>
+  </figure>
+
+  <ul class="findings">
+    <li><b>pass^3 did not move.</b> Every configuration passed all three trials on <a class="num" href="{{src_study_summary}}">{{passkAll}}</a> tasks ({{passkPct}}, 95% CI {{passkLo}}–{{passkHi}}). Paired by task, no task changed (exact McNemar p = {{mcnemarP}}).</li>
+    <li><b>pass@1 rose from {{pass1Bare}} to {{pass1Full}}, which cannot be told from noise.</b> That is <a class="num" href="{{src_study_summary}}">{{dPass1}}</a> points [{{dPass1Lo}}, {{dPass1Hi}}]: {{tasksUp}} tasks up, {{tasksDown}} down, exact sign test <a class="num" href="{{src_study_summary}}">p = {{signP}}</a>. With {{nTasks}} tasks a sign test needs at least {{minTasks}} to move the same way before p &lt; 0.05.</li>
+    <li><b>The full harness used <a class="num" href="{{src_study_analysis}}">{{dTokAbs}}</a> fewer tokens an episode ({{dTokPct}}),</b> paired interval [{{dTokLo}}, {{dTokHi}}], which excludes zero. Part of that is the handoff replacing a long history with a short note. Part is drift: see the next line.</li>
+    <li><b>An A/A comparison sizes the noise.</b> <code>handoff</code> and <code>full</code> behave identically here (no budget was reached, {{aaDeletes}} deletes were asked for, nothing crashed), yet <a class="num" href="{{src_study_analysis}}">{{aaChanges}} of {{aaPairs}}</a> paired episodes changed outcome and tokens moved by {{aaTok}} [{{aaTokLo}}, {{aaTokHi}}].</li>
+  </ul>
+  <figure class="chart-fig">
+    {{frag:tokenChart}}
+    <figcaption>Mean tokens per episode. <a href="{{src_study_summary}}">Source</a></figcaption>
+    <details><summary>Show the data as a table</summary>
+      <table class="mini"><thead><tr><th scope="col">config</th><th scope="col">tokens / episode</th><th scope="col">turns</th></tr></thead>
+      <tbody><tr><th scope="row">bare</th><td>{{tok_bare}}</td><td>{{turns_bare}}</td></tr><tr><th scope="row">gates</th><td>{{tok_gates}}</td><td>{{turns_gates}}</td></tr><tr><th scope="row">handoff</th><td>{{tok_handoff}}</td><td>{{turns_handoff}}</td></tr><tr><th scope="row">full</th><td>{{tok_full}}</td><td>{{turns_full}}</td></tr></tbody></table>
+    </details>
+  </figure>
+</section>
+
+<section id="limits" aria-labelledby="limits-h" class="limits">
+  <h2 id="limits-h">Honest limits</h2>
+  <ul>
+    <li><b>The idempotency key is recorded, not checked.</b> The file tools receive it and write it to the log. The zero-duplicate result rests on compare-and-swap plus the intent/receipt log. An HTTP tool would need a server that honours an <code>Idempotency-Key</code>; none ships here.</li>
+    <li><b>One writer, five named points.</b> One process writing its own workspace, killed after a model reply, after an intent, after a write, after a receipt and after a checkpoint. A test also kills on a timer at no named point. Concurrent writers and crashes inside SQLite or the filesystem are not tested.</li>
+    <li><b>Naive runs still "complete".</b> The scorer checks <code>shop/</code>, not the changelog, and the {{codeDup}} repeated code lines still passed the hidden tests. The duplicates are real but nothing in the score shows them.</li>
+    <li><b>The study is underpowered.</b> {{nTasks}} tasks and {{k}} trials: the pass^3 interval runs from {{passkLo}}% to {{passkHi}}%. The plan asked for 20–40 tasks; this is what finished on a shared laptop GPU in <a class="num" href="{{src_study_analysis}}">{{hours}}</a> hours of episode time.</li>
+    <li><b>Most features never fired.</b> No budget was reached ({{budgetStops}} budget stops) and no delete was asked for ({{deletes}} approvals). Gates fired in {{gateMin}}–{{gateMax}} episodes per configuration. So <code>full</code> measures what the durable machinery costs when idle, not what it buys. {{stopsAtLimit}} of {{nEpisodes}} episodes ran out of turns.</li>
+    <li><b>The server was not deterministic.</b> Of {{divPairs}} bare/gates pairs with the same prompts and seeds, {{repliesDiffer}} diverged; all {{divOutcome}} bare/gates outcome changes were among them. One 7B model near its floor, synthetic one-snippet bugs, no sandbox.</li>
+  </ul>
+</section>
+
+<section id="links" aria-labelledby="links-h" class="links">
+  <h2 id="links-h">Read further</h2>
+  <ul>
+    <li><a href="https://github.com/wi-fi2/longhaul">The repository</a>: the harness, the benchmark and the tests that kill it at every point.</li>
+    <li><a href="{{src_study_doc}}">docs/study.md</a>: the full method, per-task grids and failure modes.</li>
+    <li><a href="{{src_results_tree}}">results/</a>: every record this page is built from.</li>
+    <li><a href="{{src_readme}}">README</a>: try it offline in a minute with the scripted agent, no model and no key.</li>
+  </ul>
+</section>
+</main>
+
+<footer class="foot">
+  <p>Vaibhav Arya · <a href="https://github.com/wi-fi2">GitHub ↗</a> · <a href="https://github.com/wi-fi2/longhaul/tree/main/site">Source for this page</a> · Numbers from <a href="{{src_results_tree}}">results/ @ {{shortSha}}</a></p>
+</footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

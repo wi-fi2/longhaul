@@ -84,16 +84,17 @@ longhaul report results.jsonl
 
 | Module | What it does | Lines |
 |---|---|---|
-| `graph.py` | typed dataclass state, nodes, conditional edges, step and cycle limits, interrupts | 192 |
-| `checkpoint.py` | SQLite (WAL, `synchronous=FULL`): one row per step, run status, the operation log | 162 |
-| `effects.py` | the operation log: intent before a side effect, receipt after, replay on resume | 118 |
+| `graph.py` | typed dataclass state, nodes, conditional edges, step and cycle limits, interrupts | 200 |
+| `checkpoint.py` | SQLite (WAL, `synchronous=FULL`): one row per step, run status, the operation log | 182 |
+| `effects.py` | the operation log: intent before a side effect, receipt after, replay on resume | 122 |
 | `gates.py` | verdicts from external signals: exit code, Python syntax, argument schema | 44 |
-| `handoff.py` | context reset at a token threshold, continued from a structured note | 41 |
+| `handoff.py` | context reset at a token threshold, continued from a structured note | 43 |
 | `budget.py` | token, wall-clock and turn budgets kept in the checkpointed state | 27 |
-| `trace.py` | OpenTelemetry-shaped spans to JSONL, exportable as an OTLP request | 115 |
-| `agent.py` | the coding agent as a graph, every feature behind a switch | 303 |
-| `tools.py` | workspace tools; writes as compare-and-swap plans | 203 |
-| `bench/` | task generator, episode runner, crash study, pass^k statistics | 501, plus the 577-line task package |
+| `trace.py` | OpenTelemetry-shaped spans to JSONL, exportable as an OTLP request | 127 |
+| `agent.py` | the coding agent as a graph, every feature behind a switch | 329 |
+| `tools.py` | workspace tools; writes as compare-and-swap plans | 236 |
+| `manifest.py` | a launch record: settings, server version, model digests, checked against `--model-digest` | 123 |
+| `bench/` | task generator, episode runner, crash study, pass^k statistics | 763, plus the 577-line task package |
 
 The package has no runtime dependencies (pytest is needed to run the agent's tests and score
 tasks). The model client speaks the OpenAI chat API through `urllib`.
@@ -309,12 +310,18 @@ More in [docs/study.md](docs/study.md#limits).
 
 ```bash
 pip install -e ".[dev]"
-pytest -q && ruff check .
+pytest -q && ruff check . && ruff format --check .
+
+# every number in the study and crash sections, recomputed from committed files
+python experiments/analyze_study.py results/study.jsonl results/study_runs.jsonl.gz | diff - results/study_analysis.json
+python experiments/analyze_crash.py results/crash_scripted_random.jsonl results/crash_scripted_exhaustive.jsonl \
+  results/crash_llm.jsonl | diff - results/crash_analysis.json
 ```
 
 The suite includes the crash sweep: a reference run records every step at which each crash point
 is reached, then the run is killed at each of them in turn, resumed in a fresh session from disk,
 and compared with the reference (same files, no write applied twice, same turn count). Two of the
-crashes are a real `kill -9` of a subprocess.
+crashes are a real `kill -9` of a subprocess, and another test sends `kill -9` after random delays,
+at no named crash point, then restarts or resumes the run the way a supervisor would.
 
 MIT licence.

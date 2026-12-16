@@ -10,9 +10,11 @@ model tokens were spent twice (tokens in the trace's model spans minus tokens in
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import random
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -31,7 +33,8 @@ def _cli(args: list[str], env: dict | None = None, timeout: float = 3600) -> sub
 
 
 def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resumes: int = 5) -> dict:
-    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(run_dir, ignore_errors=True)  # an episode not in the results file is stale: start it clean
+    run_dir.mkdir(parents=True)
     spec_path = run_dir / "spec.json"
     spec_path.write_text(json.dumps(spec.__dict__))
     first = _cli(["run", "--dir", str(run_dir), "--spec", str(spec_path), "--auto-approve"], env={ENV: f"{point}@{step}"})
@@ -68,10 +71,20 @@ def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resum
 
 
 def reference_steps(spec: RunSpec, run_dir: Path) -> dict[str, list[int]]:
-    """Run once without a crash and record the steps at which each crash point is reached."""
+    """Run once without a crash and record the steps at which each crash point is reached.
+
+    The result is saved as points.json next to the run, so rerunning a study into the same
+    directory reuses it; a missing or mismatched file means the reference run starts over clean.
+    """
     from .. import crash
     from ..runs import Session
 
+    saved = run_dir / "points.json"
+    if saved.exists():
+        data = json.loads(saved.read_text())
+        if data.get("spec") == dataclasses.asdict(spec):
+            return data["points"]
+    shutil.rmtree(run_dir, ignore_errors=True)
     seen: dict[str, list[int]] = {}
     crash.record(seen)
     try:
@@ -81,11 +94,21 @@ def reference_steps(spec: RunSpec, run_dir: Path) -> dict[str, list[int]]:
             result = session.resume(result.run_id, {"approve": True})
     finally:
         crash.record(None)
+    saved.write_text(json.dumps({"spec": dataclasses.asdict(spec), "points": seen}))
     return seen
 
 
-def plan_crashes(points_seen: dict[str, list[int]], n: int, seed: int) -> list[tuple[str, int]]:
-    """n (point, step) pairs: points uniformly, then a step at which that point is reached."""
-    rng = random.Random(seed)
+def plan_crashes(points_seen: dict[str, list[int]], n: int, seed: int | str) -> list[tuple[str, int]]:
+    """n (point, step) pairs: a point uniformly, then a step at which that point is reached.
+
+    Each replicate draws from its own generator, keyed by (seed, replicate index), so the draws are
+    independent (two replicates may land on the same pair, and both are run) and the first n draws
+    stay the same when more crashes are asked for.
+    """
     usable = [p for p in POINTS if points_seen.get(p)]
-    return [(point, rng.choice(points_seen[point])) for point in (rng.choice(usable) for _ in range(n))]
+    plan = []
+    for i in range(n):
+        rng = random.Random(f"{seed}:{i}")
+        point = rng.choice(usable)
+        plan.append((point, rng.choice(points_seen[point])))
+    return plan

@@ -6,7 +6,6 @@ import argparse
 import dataclasses
 import json
 import sys
-import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -116,20 +115,22 @@ def cmd_crash(args: argparse.Namespace) -> int:
     from .bench.runner import read_results
     from .runs import RunSpec
     out, root = Path(args.out), Path(args.runs_dir)
-    done = {(r["task"], r["oplog"], r["point"], r["step"]) for r in read_results(out)}
+    # Episodes already in the results file are skipped, keyed by their replicate index as well as the
+    # crash position: two random draws can land on the same (point, step), and both are kept.
+    done = {(r["task"], r["oplog"], r.get("replicate"), r["point"], r["step"]) for r in read_results(out)}
     for task in _task_ids(args):
         # The scripted agent's plan grows with the bug count, so it gets room past the study's turn cap.
         settings = {"max_turns": 40} if args.agent == "scripted" else {}
         base = RunSpec(task=task, config="full", agent=args.agent, llm=_llm(args), script={"changelog": True}, settings=settings)
         seen = reference_steps(base, root / task / "reference")
         plan = [(p, s) for p, steps in sorted(seen.items()) for s in sorted(steps)] if args.exhaustive \
-            else plan_crashes(seen, args.crashes, seed=zlib.crc32(task.encode()) + args.seed)
+            else plan_crashes(seen, args.crashes, seed=f"{args.seed}:{task}")
         for n, (point, step) in enumerate(plan):
             for mode in args.modes.split(","):
                 spec = dataclasses.replace(base, features={"oplog": mode == "oplog"})
-                if (task, mode == "oplog", point, step) in done:
+                if (task, mode == "oplog", n, point, step) in done:
                     continue
-                record = crash_episode(spec, root / task / f"{mode}-{n}", point, step)
+                record = {**crash_episode(spec, root / task / f"{mode}-{n}", point, step), "replicate": n}
                 with open(out, "a") as fh:
                     fh.write(json.dumps(record) + "\n")
                 print(f"{task} {mode:5s} {point}@{step}: crashed={record['crashed']} completed={record['completed']} "

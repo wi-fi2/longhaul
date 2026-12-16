@@ -138,3 +138,28 @@ def test_sigkill_at_a_random_moment_on_a_timer(reference, tmp_path):
         assert files(run_dir / "workspace") == want, i
         assert max(keys(run_dir).values()) == 1, i
     assert killed >= 4  # most delays land before the run ends
+
+
+def test_random_crash_draws_are_keyed_by_replicate():
+    from longhaul.bench.crash import plan_crashes
+
+    seen = {"after_llm": [1, 3], "after_effect": [4]}
+    plan = plan_crashes(seen, 40, seed="0:0-000")
+    assert plan[:5] == plan_crashes(seen, 5, seed="0:0-000")  # asking for more crashes keeps the first draws
+    assert len(set(plan)) < len(plan)  # only three positions: replicates repeat them, and every draw is kept
+    assert plan != plan_crashes(seen, 40, seed="0:0-001")
+
+
+def test_rerunning_the_crash_command_into_the_same_directories(tmp_path):
+    from longhaul.bench.runner import read_results
+    from longhaul.cli import main
+
+    args = ["crash", "--tasks", "1", "--crashes", "1", "--modes", "oplog", "--out", str(tmp_path / "c.jsonl"),
+            "--runs-dir", str(tmp_path / "runs")]
+    assert main(args) == 0
+    assert main(args) == 0  # finished episodes are skipped and the reference run is reused
+    assert len(read_results(tmp_path / "c.jsonl")) == 1
+    (tmp_path / "c.jsonl").unlink()
+    assert main(args) == 0  # results gone, run directories kept: the episode is run again from a clean directory
+    [record] = read_results(tmp_path / "c.jsonl")
+    assert record["crashed"] and record["completed"] and record["replicate"] == 0

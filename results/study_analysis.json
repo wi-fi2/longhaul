@@ -216,6 +216,7 @@
     }
   ],
   "time": {
+    "max_wall_ratio_same_task_trial_turns": 3.94,
     "summed_episode_hours": 11.39,
     "summed_episode_hours_after_last_restart": 10.22,
     "episodes_after_last_restart": 132,

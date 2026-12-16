@@ -21,6 +21,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
       - run: ruff check .
+      - run: ruff format --check .
       # Includes the crash sweep: a kill at every crash point of every step, resumed and compared.
       - run: pytest -q
 
@@ -35,3 +36,6 @@ jobs:
       - run: pip install -e ".[bench]"
       - run: longhaul bench --agent scripted --tasks 5 --k 2 --out bench.jsonl --discard-runs
       - run: longhaul crash --agent scripted --tasks 3 --crashes 3 --out crash.jsonl
+      # Every study number the README quotes, recomputed from the committed records and transcripts.
+      - run: python experiments/analyze_study.py results/study.jsonl results/study_runs.jsonl.gz | diff - results/study_analysis.json
+      - run: longhaul report results/study.jsonl --json summary.json && diff summary.json results/study_summary.json

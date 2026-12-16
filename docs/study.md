@@ -8,7 +8,10 @@ the harness features move the chance that a coding agent fixes a task reliably, 
 ## Method
 
 **Model.** Qwen2.5-Coder-7B-Instruct, Q4_K_M, served by Ollama 0.5.7 on an Apple M1 with 16 GB, one
-request at a time, 8k context (`experiments/Modelfile` pins the weights by digest). Temperature 0.7,
+request at a time, 8k context (`experiments/Modelfile`). The Modelfile names a library tag, which
+does not pin the weights by itself; it records the digests the tag resolved to on the study machine,
+but the study did not check a digest at launch. Runs since then write a launch manifest and can stop
+on a digest mismatch (`--model-digest`). Temperature 0.7,
 top-p 0.8, at most 512 output tokens a reply. The sampling seed of each call is
 `trial * 1000 + turn`, meant to make a trial reproducible and the k trials of a task differ.
 The four configurations use the same seeds, so within a trial they would share a trajectory until a
@@ -51,8 +54,11 @@ load drifts over all of them alike.
 n = k it is the all-pass rate), with a Wilson 95% interval over tasks. pass@1: the mean per-task
 pass rate, with a bootstrap 95% interval over tasks. Comparisons are paired by task: the mean
 per-task difference with a bootstrap interval (4,000 resamples, seed 0), and an exact McNemar test
-on the tasks that flip between all-pass and not. Tokens are the server's prompt and completion
-counts summed over the episode.
+on the tasks that flip between all-pass and not. For pass@1 there is also an exact sign test on the
+tasks whose pass rate moved. pass^3 is 0 or 1 per task, so a bootstrap interval on its paired
+difference collapses to a point when no task flips. It is reported as a mean difference and a
+McNemar test, with no interval. Tokens are the server's prompt and completion counts summed over the
+episode.
 
 **Pilots.** Pilot runs used seed 9 and are not part of the results. They found (1) the 3B
 variant of the model solved none of four one-or-two-bug tasks under `gates`, so it was dropped for
@@ -67,8 +73,13 @@ piloted again after the change, so where this model's ceiling lies on 2-4 bugs i
 ## Results
 
 All 144 episodes ran to the end (12 tasks x 3 trials x 4 configurations; none errored). They used
-3,874,421 tokens and 11.4 hours of model time. Raw records: `results/study.jsonl`; the summary
-below is `longhaul report results/study.jsonl` (also `results/study_summary.json`).
+3,874,421 tokens and 11.4 hours of summed episode time. Episodes ran one at a time, but this is
+not elapsed time: the run was stopped and restarted twice. Raw records are in `results/study.jsonl`.
+The summary below is `longhaul report results/study.jsonl` (also `results/study_summary.json`).
+Every derived number in this document comes from
+`python experiments/analyze_study.py results/study.jsonl results/study_runs.jsonl.gz` (output in
+`results/study_analysis.json`). `results/study_runs.jsonl.gz` holds the transcripts, reply
+histories, tool sequences and write logs of all 144 episodes.
 
 | config | pass^3 [95% CI] | pass@1 [95% CI] | finished | finished but failed | tokens/episode | turns | resets | gate rejections |
 |---|---|---|---|---|---|---|---|---|
@@ -81,17 +92,23 @@ pass^3 uses a Wilson interval over the 12 tasks, pass@1 a bootstrap interval ove
 `bare` and `gates` count truncations of the oldest turns; in `handoff` and `full` they count resets
 to a handoff note.
 
-Paired by task (mean per-task difference, bootstrap 95% CI):
+Paired by task: the mean per-task difference with a bootstrap 95% CI, and for pass@1 the tasks whose
+pass rate went up / down with an exact sign test:
 
-| comparison | Δ pass^3 | Δ pass@1 | Δ tokens/episode | Δ turns |
-|---|---|---|---|---|
-| gates vs bare | 0.0 [0.0, 0.0] | +2.8 [0.0, +8.3] | -790 [-2,041, +58] | -0.31 [-0.92, 0.00] |
-| handoff vs gates | 0.0 [0.0, 0.0] | 0.0 [-11.1, +11.1] | -1,558 [-2,948, +82] | +0.56 [-0.06, +1.44] |
-| full vs handoff | 0.0 [0.0, 0.0] | +5.6 [0.0, +16.7] | -1,916 [-5,188, +468] | -1.00 [-2.44, 0.00] |
-| full vs bare | 0.0 [0.0, 0.0] | +8.3 [0.0, +16.7] | -4,264 [-6,756, -2,323] | -0.75 [-1.81, 0.00] |
+| comparison | Δ pass^3 | Δ pass@1 | pass@1 tasks up / down (p) | Δ tokens/episode | Δ turns |
+|---|---|---|---|---|---|
+| gates vs bare | 0.0 | +2.8 [0.0, +8.3] | 1 / 0 (1.00) | -790 [-2,041, +58] | -0.31 [-0.92, 0.00] |
+| handoff vs gates | 0.0 | 0.0 [-11.1, +11.1] | 2 / 2 (1.00) | -1,558 [-2,948, +82] | +0.56 [-0.06, +1.44] |
+| full vs handoff | 0.0 | +5.6 [0.0, +16.7] | 1 / 0 (1.00) | -1,916 [-5,188, +468] | -1.00 [-2.44, 0.00] |
+| full vs bare | 0.0 | +8.3 [0.0, +16.7] | 3 / 0 (0.25) | -4,264 [-6,756, -2,323] | -0.75 [-1.81, 0.00] |
 
-(pass rates in percentage points; no task changed between "all three trials pass" and not, so every
-exact McNemar test has p = 1.)
+Pass rates are in percentage points. No task changed between "all three trials pass" and not, so
+every pass^3 difference is 0 and every exact McNemar test has p = 1.
+
+**What this study could detect.** With 12 tasks, a two-sided exact sign test reaches p < 0.05 only
+if at least 6 tasks move, all in the same direction (5 of 5 gives p = 0.0625). For pass^3 that
+means 6 tasks flipping to all-pass, a 50-point change. The pass@1 change seen here, 3 tasks up and
+none down, is half that size.
 
 ### pass^3: a null
 
@@ -120,56 +137,91 @@ Four tasks (1-000, 1-003, 1-007, 1-010) were never solved in any of their 12 epi
 
 ### pass@1 and tokens: inside the noise
 
-pass@1 rises from 25.0% (9 of 36 episodes) in `bare` to 33.3% (12 of 36) in `full`, +8.3 points
-[0.0, +16.7], and `full` used 4,264 fewer tokens an episode [-6,756, -2,323]. Read alone, that looks
-like a small gain. Two comparisons inside the study say it is not one.
+pass@1 rises from 25.0% (9 of 36 episodes) in `bare` to 33.3% (12 of 36) in `full`: +8.3 points
+[0.0, +16.7], with 3 tasks up and none down (sign test p = 0.25). Read alone, that looks like a small
+gain. Two comparisons inside the study say it cannot be told from noise.
+
+Tokens are different: `full` used 4,264 fewer tokens an episode, and the interval [-6,756, -2,323]
+excludes zero. The steps add up as follows:
+- `bare` to `gates`: -790.
+- `gates` to `handoff`: -1,558 [-2,948, +82]. This is the handoff working as designed: a reset to a
+  short note replaces a long history.
+- `handoff` to `full`: -1,916 [-5,188, +468]. This step is A/A drift (below).
+
+The drop is real, but almost half of it comes from the step that changed nothing the model could
+see.
 
 ### Noise
 
-Two of the four steps changed nothing the model saw in most or all episodes, so they measure how
-far two runs of the same condition drift apart:
+Two of the four steps changed nothing the model saw in most or all episodes. They measure how far
+two runs of the same condition drift apart.
 
-- **full vs handoff.** No episode reached a budget (the largest used 33,875 of 100,000 tokens and
-  well under 30 minutes) and the model never asked to delete a file, so there was no interrupt. The
-  operation log and the durable checkpoints return the same observations as the in-memory path. In
-  this study `full` showed the model exactly what `handoff` did. Yet 2 of 36 paired episodes changed
-  outcome (both towards `full`), and `full` used 1,916 fewer tokens an episode [-5,188, +468].
+- **full vs handoff: an A/A comparison.** No episode reached a budget: the largest used 33,875 of
+  100,000 tokens, in well under 30 minutes. The model never asked to delete a file, so there was no
+  interrupt, and nothing crashed. The operation log and the durable checkpoints return the same
+  observations as the in-memory path. In this study the two are behaviourally identical
+  configurations. Yet 2 of 36 paired episodes changed outcome (both towards `full`), and `full`
+  used 1,916 fewer tokens an episode [-5,188, +468].
 - **gates vs bare.** A gate fired in only 3 of 36 `gates` episodes (13 rejections, 11 of them in one
-  episode). All three outcome changes between `bare` and `gates` (two fails turned to passes, one
-  pass to a fail) happened in episodes where no gate ever fired.
+  episode). In the other 33 pairs the two configurations behaved identically. All three outcome
+  changes between `bare` and `gates` (two fails turned to passes, one pass to a fail) happened in
+  those 33 pairs.
 
-So same-condition pairs changed outcome in 5 of 69 cases where nothing differed, and the whole
-bare-to-full gain is 3 episodes net. The data cannot tell the harness from the noise.
+So behaviourally identical pairs changed outcome in 5 of 69 cases, and the whole bare-to-full gain
+is 3 episodes net. The data cannot tell the harness from the noise.
 
-Where the noise comes from, measured on the 36 bare/gates pairs (same prompt, same seed per turn):
-only 4 pairs produced identical transcripts. In 29 the first difference was a tool observation:
-pytest's output carries its run time ("in 0.43s") and object addresses in assertion messages
-(`<shop.cart.Cart object at 0x106c5d4f0>`), so the next prompt differs and sampling follows another
-path. With timings and addresses masked, 11 pairs still first differed at a model reply to an
-identical prompt with the same seed, so the server's sampling was not reproducible either (Ollama
-0.5.7 / llama.cpp, prompt-cache reuse on). Both are fixable: strip timings and addresses from
-observations, and run with a deterministic server or many more trials. Neither was fixed for this
+Where the drift comes from, measured on the 36 bare/gates pairs. They share the prompt, and the seed
+of every call is `trial * 1000 + turn`:
+
+| | pairs |
+|---|---|
+| model replies byte-identical from the first turn to the last | 24 |
+| replies diverge after a gate rejected an edit | 1 |
+| replies diverge at a turn whose prompt was byte-identical | 3 |
+| replies diverge at a turn whose prompt differed only in pytest timings or object addresses | 8 |
+
+Pytest's output carries its run time ("in 0.43s") and object addresses in assertion messages
+(`<shop.cart.Cart object at 0x106c5d4f0>`). Only 4 pairs have byte-identical transcripts; in 29 the
+first difference is a tool observation. Most of that is harmless. In 24 pairs the model gave the same
+replies anyway, and none of those 24 changed outcome.
+
+The replies diverged in 11 pairs where no gate was involved. In 3 of them the prompt was
+byte-identical, so the server's seeded sampling was not reproducible (Ollama 0.5.7 / llama.cpp,
+prompt-cache reuse on). In the other 8 the prompt differed only in timings and addresses, and the
+data cannot say whether those digits or the server caused the divergence. All three bare/gates
+outcome changes were among these 11 pairs, and one of them had a byte-identical prompt.
+
+Both causes are fixable. Pytest output is now normalised by default (`Workspace.run_tests` strips
+timings and masks addresses), but the committed study ran before that change. Server
+nondeterminism needs a deterministic backend or many more trials. Neither fix was in place for this
 run, so the results stand as measured.
 
 ### How episodes ended
 
-`experiments/failure_modes.py` puts each failed episode in the first matching bucket
-(`results/failure_modes.json`):
+`experiments/analyze_study.py` puts each failed episode in the first matching bucket
+(`results/study_analysis.json`, `failure_modes`). Edits are counted from the write log, which
+covers the whole episode. Loops are read from the full reply history. That history is complete for
+`bare` and `gates`, whose transcripts are never reset, and for `full`, whose operation log memoises
+every reply. `handoff` ran in memory, so its replies before the last reset are gone.
 
 | config | passed | finished wrong | ended in a loop | never changed a file | out of turns, edits made |
 |---|---|---|---|---|---|
 | bare | 9 | 0 | 9 | 6 | 12 |
 | gates | 10 | 0 | 8 | 6 | 12 |
-| handoff | 10 | 0 | 2 | 7 | 17 |
-| full | 12 | 1 | 3 | 6 | 14 |
+| handoff | 10 | 0 | 2 (+1 unknown) | 6 | 17 |
+| full | 12 | 1 | 6 | 5 | 12 |
 
-The common failure is running out of turns: 109 of the 144 episodes stopped at the 16-turn limit. A loop
-(the last four replies the same call with the same arguments, typically re-reading one file) ended
-9 `bare` and 8 `gates` episodes against 2 and 3 with a handoff. That fits the idea that a reset
-breaks a repetition, but the loop rule reads the transcript, which after a reset holds only the
-turns since, so it under-counts loops in the handoff configurations; it is not evidence. The one
-"finished wrong" in `full` (1-009, trial 2) passed the visible tests, so the test gate accepted it,
-and failed a hidden test.
+The common failure is running out of turns: 109 of the 144 episodes stopped at the 16-turn limit.
+A loop means the last four replies were the same call with the same arguments, typically re-reading
+one file. One `handoff` episode (1-000, trial 2) cannot be classified: its last four tool calls were
+the same tool, but a reset dropped the arguments of the earlier ones.
+
+An earlier version of this table read loops from the saved transcripts. Those transcripts are
+truncated at a handoff reset, so the table showed 3 loops in `full`; the complete histories show 6.
+With both handoff configurations at 2-6 loops against 8-9 without, a reset may break some
+repetitions, but `full` and `handoff` differ by more than that with identical behaviour, so this is
+not evidence either way. The one "finished wrong" in `full` (1-009, trial 2) passed the visible tests,
+so the test gate accepted it, and failed a hidden test.
 
 ## Crash study
 
@@ -231,9 +283,9 @@ are an illustration, not a rate.
 ## Limits
 
 - **Small.** 12 tasks and 3 trials. A pass^3 interval over 12 tasks is about 35 points wide; an
-  effect smaller than a few tasks cannot show. The plan called for 20-40 tasks; at 41 s to 20 minutes
-  an episode on a shared laptop GPU, the 132 episodes after the last restart took 10.2 hours of wall
-  time.
+  effect smaller than a few tasks cannot show, and a sign test needs at least 6 of 12 tasks to move
+  the same way before p < 0.05. The plan called for 20-40 tasks. At 41 s to 18 minutes an episode on
+  a shared laptop GPU, the 132 episodes after the last restart took 10.2 hours of summed episode time.
 - **Floor.** This model solved little at 16 turns: pass@1 25-33%, four tasks never solved, 109 of 144
   episodes stopped at the turn limit. Features that act at the end of an episode (the finish gate,
   budgets) rarely got the chance to fire. A stronger model or easier tasks would test them better.
@@ -242,7 +294,12 @@ are an illustration, not a rate.
   costs when idle (nothing visible), not what it buys.
 - **Nondeterminism.** Tool observations carried run times and object addresses, and the server's
   seeded sampling was not reproducible, so paired trials drifted apart. That noise is as large as the
-  differences measured (see "Noise"). The next run should normalise observations first.
+  differences measured (see "Noise"). Observation normalisation is now on by default, but the
+  committed study predates it.
+- **No launch manifest.** The study recorded the model name and settings in each episode record, but
+  not the server version or the model digest at launch. These are reconstructed in
+  `experiments/run_study.sh` and `experiments/Modelfile`. Runs since write
+  `<results>.manifest.jsonl`.
 - **One model.** One 7B open-weight model at one quantisation, one server, one prompt. The 3B
   variant was at the floor in the pilot. Free hosted tiers were not used for the study: their rate
   limits would not carry 144 episodes of up to 16 calls each.

@@ -14,12 +14,16 @@ configurations, 144 episodes, details in [docs/study.md](docs/study.md)):
 
 - **pass^3 did not move.** Every configuration, from a bare ReAct loop to the full harness, passed
   all three trials on 1 of 12 tasks (8.3%, 95% CI 1.5-35.4).
-- **pass@1 rose from 25.0% to 33.3%** (+8.3 points, paired CI 0.0 to +16.7), and the full harness
-  used 14.8% fewer tokens an episode. **Neither can be told from noise.** In paired episodes where
-  two configurations showed the model exactly the same thing, the outcome still changed in 5 of 69,
-  and tokens fell 7.3% between two configurations the model could not tell apart. The noise came
-  from pytest timings and object addresses in tool output and from seeded sampling that the server
-  did not reproduce.
+- **pass@1 rose from 25.0% to 33.3%, which cannot be told from noise.** That is +8.3 points
+  (paired CI 0.0 to +16.7): 3 tasks went up and none went down, and an exact sign test gives
+  p = 0.25. With 12 tasks, a sign test needs at least 6 tasks to move, all the same way, before
+  p < 0.05. An A/A comparison shows how large the noise is. `handoff` and `full` are behaviourally
+  identical configurations here (no budget was reached, no delete was asked for, nothing crashed),
+  and 2 of their 36 paired episodes still changed outcome.
+- **The full harness used 4,264 fewer tokens an episode (-14.8%), and the interval excludes zero**
+  (-6,756 to -2,323). Part of the drop is the handoff doing its job: resetting to a short note
+  replaces a long history. Part is drift. The A/A step from `handoff` to `full` accounts for -1,916
+  of the -4,264, and its own interval includes zero (-5,188 to +468).
 - **The operation log did what it claims.** In 367 crash-and-resume runs with a scripted agent,
   including a `SIGKILL` at every crash point of every step of three tasks, no write was applied
   twice. With checkpoints alone, 36 of the same 367 crashes applied a write twice.
@@ -61,6 +65,10 @@ longhaul crash --tasks 3 --crashes 4 --out /tmp/crash.jsonl --runs-dir /tmp/cras
 ```
 
 With a model (any OpenAI-compatible endpoint; the study used Ollama):
+
+> **Warning:** the agent's `run_tests` tool and the scorer run pytest on code the model wrote. That
+> code runs on your machine with your Python interpreter and no sandbox. Run model experiments in a
+> throwaway VM or container.
 
 ```bash
 longhaul run --task 0-004 --dir /tmp/lh2 --agent llm --model longhaul-qwen2.5-coder-7b
@@ -187,21 +195,36 @@ a 4,000-token context limit. Each configuration adds to the one before.
 | `handoff`: + reset to a structured note at the limit | 8.3% [1.5, 35.4] | 27.8% [11.1, 47.2] | 26,408 | 14.5 |
 | `full`: + budgets, delete approval, operation log, SQLite checkpoints | 8.3% [1.5, 35.4] | 33.3% [13.9, 52.8] | 24,492 | 13.5 |
 
-Paired by task, `full` vs `bare`: pass^3 +0.0, pass@1 +8.3 points [0.0, +16.7], tokens -4,264 an
-episode [-6,756, -2,323]. No task changed between "all three pass" and not (exact McNemar p = 1).
+Paired by task, `full` vs `bare`:
+- pass^3: +0.0. No task changed between "all three pass" and not (exact McNemar p = 1).
+- pass@1: +8.3 points [0.0, +16.7]. 3 tasks up, 0 down (exact sign test p = 0.25).
+- tokens: -4,264 an episode [-6,756, -2,323].
 
-**This is a null result, and the noise is the finding.** Between `handoff` and `full` nothing the
-model saw differed (no budget was reached, no delete was asked for, and the durable path returns the
-same observations), yet 2 of 36 paired episodes changed outcome and tokens fell by 1,916 an episode.
-Between `bare` and `gates`, a gate fired in only 3 of 36 episodes, and all three outcome changes were
-in episodes where none did. Of the 36 bare/gates pairs, which share every prompt and seed, only 4
-produced identical transcripts: 29 first diverged at a tool observation (pytest's run time, object
-addresses in assertion messages) and the rest at a model reply to an identical prompt. A harness
-comparison on 12 tasks needs those removed before it can see effects of a few episodes.
+With 12 tasks, a sign test reaches p < 0.05 only if at least 6 tasks move, all in the same direction.
 
-Most failures were running out of turns (109 of 144 episodes stopped at 16 turns); four tasks were
+**This is a null result, and the noise is the finding.** Between `handoff` and `full`, nothing the
+model saw could differ: no budget was reached, no delete was asked for, and the durable path returns
+the same observations. That makes it an A/A comparison of two behaviourally identical
+configurations. Even so, 2 of 36 paired episodes changed outcome, and tokens fell by 1,916 an
+episode [-5,188, +468]. Between `bare` and `gates`, a gate fired in only 3 of 36 episodes, and all
+three outcome changes were in pairs where none fired.
+
+`bare` and `gates` share every prompt and every seed, so their 36 pairs show where the drift comes
+from:
+- In 24 pairs, the model's replies were byte-identical from the first turn to the last. Pytest's
+  run times in the observations differed, but that did not change what the model said.
+- In the other 12, the replies diverged. 1 diverged after a gate rejected an edit. The other 11
+  diverged at a turn whose prompt matched up to pytest timings and object addresses, and in 3 of
+  those the prompt was byte-identical. So the server's seeded sampling was not reproducible.
+
+All three bare/gates outcome changes were among those 11. A harness comparison on 12 tasks needs a
+deterministic server, or many more trials, before it can see effects of a few episodes.
+`experiments/analyze_study.py` recomputes these counts from the committed transcripts
+(`results/study_runs.jsonl.gz`).
+
+Most failures were running out of turns: 109 of 144 episodes stopped at 16 turns. Four tasks were
 never solved. Per-task grids, failure modes and the full method are in
-[docs/study.md](docs/study.md); raw records in `results/study.jsonl`.
+[docs/study.md](docs/study.md); raw records are in `results/study.jsonl`.
 
 ### Crash recovery (the secondary result)
 
@@ -229,16 +252,20 @@ turns retrying a fix that was already in place. Too few runs for a rate; see
 
 ## Limits
 
-- 12 tasks and 3 trials: a pass^3 interval is about 35 points wide. The plan asked for 20-40 tasks;
-  this is what completed on a shared laptop GPU (11.4 hours of model time for 144 episodes).
+- 12 tasks and 3 trials: a pass^3 interval is about 35 points wide, and a sign test needs 6 of 12
+  tasks to move the same way before p < 0.05. The plan asked for 20-40 tasks; this is what completed
+  on a shared laptop GPU (11.4 hours of summed episode time for 144 episodes).
 - One 7B model near its floor on these tasks (pass@1 25-33%). The gates fired in 3-5 episodes a
   configuration, the budgets and the delete approval never, so `full` measures what the durable
   machinery costs when idle, not what it buys.
-- Tool observations and the server were not deterministic; normalising pytest output is the first
-  fix for a rerun.
+- Tool observations and the server were not deterministic. Pytest output is now normalised by
+  default (timings stripped, addresses masked), but the committed study predates that. The study
+  also predates the launch manifest: `experiments/Modelfile` names a tag and records the digests it
+  resolved to, but the digest was not checked at launch.
 - Another project shared the GPU (and for a while the Ollama server); the run was restarted twice,
   and wall times are not comparable.
-- Synthetic one-snippet bugs in a 577-line package; no sandbox; the scorer ignores the changelog.
+- Synthetic one-snippet bugs in a 577-line package. No sandbox: model-written code runs on the host.
+  The scorer ignores the changelog.
 - The 4,000-token context limit is set below the model's 8k window so that resets happen at all.
 
 More in [docs/study.md](docs/study.md#limits).

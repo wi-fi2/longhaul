@@ -142,7 +142,11 @@ def episode_time(results: Path) -> dict:
     The first 12 lines of the results file were kept from before the last restart (docs/study.md).
     """
     lines = [json.loads(x) for x in results.read_text().splitlines()]
-    return {"summed_episode_hours": round(sum(r["wall_seconds"] for r in lines) / 3600, 2),
+    same: dict[tuple, list[float]] = defaultdict(list)  # episodes of one task and trial that ran the same number of turns
+    for r in lines:
+        same[(r["task"], r["trial"], r["turns"])].append(r["wall_seconds"])
+    return {"max_wall_ratio_same_task_trial_turns": round(max(max(v) / min(v) for v in same.values() if len(v) > 1), 2),
+            "summed_episode_hours": round(sum(r["wall_seconds"] for r in lines) / 3600, 2),
             "summed_episode_hours_after_last_restart": round(sum(r["wall_seconds"] for r in lines[12:]) / 3600, 2),
             "episodes_after_last_restart": len(lines[12:]),
             "tokens_total": sum(r["input_tokens"] + r["output_tokens"] for r in lines)}

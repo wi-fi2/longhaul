@@ -232,23 +232,37 @@ operation log) and **naive** (durable checkpoints, writes applied directly). The
 after a model reply (`after_llm`), after a write's intent is recorded, after the write itself, after
 its receipt, after the checkpoint.
 
-These runs use the keyless scripted agent with a changelog (each fix appends a line to
-CHANGELOG.md, a non-idempotent write), so they are exact and repeatable; its token counts are
-estimates (characters / 3), not model counts.
+These runs use the keyless scripted agent with a changelog: each fix appends a line to
+CHANGELOG.md, a non-idempotent write. That makes them exact and repeatable. Its token counts are
+estimates (characters / 3), not model counts. The numbers below come from
+`experiments/analyze_crash.py` (`results/crash_analysis.json`). Both scripted studies were rerun
+after the random draws were keyed by replicate and pytest output was normalised.
 
-**Random crashes.** 30 tasks (seed 0, 2-4 bugs), 4 random crashes a task, each a separate episode,
-in both modes: 240 episodes, all of which crashed (`results/crash_scripted_random.jsonl`).
+**Scope.** One process writes to its own workspace, and it is killed only at the five named points.
+The test suite adds kills at random moments on a timer, but those are not part of these counts.
+With the operation log, the zero comes from two things together: compare-and-swap writes (a plan
+applied to a file already in its "after" state does nothing) and the intent/receipt log (a
+receipt means the step is not run again). The idempotency key is handed to the file tools and
+written to the write log, but nothing checks it.
+
+**Random crashes.** 30 tasks (seed 0, 2-4 bugs) and 4 random crashes a task, each a separate
+episode, in both modes. Each crash draws a point uniformly, then a step at which the reference run
+reached it, from a generator keyed by (seed, task, replicate). That gives 240 episodes, all of
+which crashed (`results/crash_scripted_random.jsonl`). The 120 draws a mode cover 117 distinct
+positions, because replicates can repeat a position and each repeat is run.
 
 | mode | completed and passed | episodes with a write applied twice | with a duplicate changelog line | tokens re-spent (mean a crash) |
 |---|---|---|---|---|
-| oplog | 120/120 | 0 | 0 | 64,709 (539) |
-| naive | 120/120 | 14 | 13 | 100,772 (840) |
+| oplog | 120/120 | 0 | 0 | 69,752 (581) |
+| naive | 120/120 | 14 | 11 | 99,646 (830) |
 
-In naive mode, 11 of the 19 crashes right after a write and 3 of the 20 after its receipt repeated
-the write on resume. One was a code insertion (task 0-025, the `if pos != len(text): raise` guard in
-`durations.py`) inserted twice; the hidden tests still passed. With the operation log every re-spent
-token came from crashes between a model reply and its receipt, the one window where the reply is
-lost. Completion is the same in both modes because the scorer checks `shop/` and not the changelog.
+In naive mode, 11 of the 17 crashes right after a write and 3 of the 21 after its receipt repeated
+the write on resume. 11 of the 14 duplicated the changelog append. The other 3 were one position,
+right after the write at step 10, drawn for task 0-007 and twice for 0-028. It re-ran an edit that
+inserts `total = self.total()` in `Cart.checkout`, so the line appears twice. That is redundant but
+harmless, and the hidden tests still passed. With the operation log, every re-spent token came from
+crashes between a model reply and its receipt, the one window where the reply is lost. Completion
+is the same in both modes because the scorer checks `shop/` and not the changelog.
 
 **Every point at every step.** 3 tasks, the process killed once at each (point, step) pair the
 reference run reached: 247 crash positions a mode, 494 episodes
@@ -256,15 +270,18 @@ reference run reached: 247 crash positions a mode, 494 episodes
 
 | mode | completed and passed | episodes with a write applied twice | tokens re-spent |
 |---|---|---|---|
-| oplog | 247/247 | 0 | 108,254 (all at the 45 `after_llm` positions) |
-| naive | 247/247 | 22 (11 of 22 `after_effect`, 11 of 67 `after_receipt`) | 216,508 |
+| oplog | 247/247 | 0 | 108,086 (all at the 45 `after_llm` positions) |
+| naive | 247/247 | 22 (11 of 22 `after_effect`, 11 of 67 `after_receipt`) | 216,172 |
 
-All 22 naive duplicates were changelog appends. Naive mode re-spends twice the tokens because a
+All 22 naive duplicates were changelog appends. Across both scripted studies, 36 naive crashes
+applied a write twice: 33 changelog appends, which the scorer ignores, and 3 repeats of one code
+insertion, which still passed the tests. Naive mode re-spends twice the tokens because a
 crash after a model call's receipt, before the checkpoint, also repeats the call.
 
-**With the model.** The same procedure with the study's model on three study tasks it had solved
-(1-001, 1-002, 1-006), two random crashes a task, both modes: 12 episodes, all of which crashed
-(`results/crash_llm.jsonl`). Token counts here are the server's.
+**With the model.** The same procedure ran with the study's model on three study tasks it had
+solved (1-001, 1-002, 1-006), with two random crashes a task, in both modes: 12 episodes, all of
+which crashed (`results/crash_llm.jsonl`). Token counts here are the server's. These runs predate
+the changes above (replicate-keyed draws, normalised output) and were not rerun.
 
 | mode | completed and passed | episodes with a write applied twice | tokens re-spent |
 |---|---|---|---|
@@ -313,6 +330,7 @@ are an illustration, not a rate.
   pytest checks. No sandbox: tasks run in temporary directories with the host interpreter. The
   scorer does not look at the changelog or other files outside `shop/`.
 - **Scripted crash study.** Its token counts are estimates (characters / 3), and it exercises the
-  harness with a deterministic agent; the real-model crash runs are few.
+  harness with a deterministic agent; the real-model crash runs are few. Kills land only at five
+  named points in a single writer, and the idempotency key is not checked (see "Scope").
 - **Context limit.** The 4,000-token context limit is set well below the model's 8k window so that
   resets happen within 16 turns; with a real window the handoff would fire later, if at all.

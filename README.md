@@ -24,9 +24,13 @@ configurations, 144 episodes, details in [docs/study.md](docs/study.md)):
   (-6,756 to -2,323). Part of the drop is the handoff doing its job: resetting to a short note
   replaces a long history. Part is drift. The A/A step from `handoff` to `full` accounts for -1,916
   of the -4,264, and its own interval includes zero (-5,188 to +468).
-- **The operation log did what it claims.** In 367 crash-and-resume runs with a scripted agent,
-  including a `SIGKILL` at every crash point of every step of three tasks, no write was applied
-  twice. With checkpoints alone, 36 of the same 367 crashes applied a write twice.
+- **No write was applied twice with the operation log.** This held across 367 `SIGKILL`-and-resume
+  runs of a scripted agent with a single writer. The kills were at 5 named crash points: random
+  positions on 30 tasks, plus every point at every step of 3 tasks. With the same checkpoints and no
+  operation log, 36 of the same 367 crashes applied a write twice. 33 of those were an injected,
+  non-idempotent `CHANGELOG.md` append that the scorer ignores. The other 3 inserted a code line a
+  second time, and their tests still passed. The guarantee comes from compare-and-swap file writes
+  plus the intent/receipt log. The idempotency key is recorded but not checked.
 
 ```mermaid
 flowchart LR
@@ -120,7 +124,7 @@ that window:
 1. Before a tool with side effects runs, its **intent** is committed: an operation id (the graph
    step plus the tool, so a resumed run asks for the same id), the arguments, and the **plan** the
    tool will carry out.
-2. The tool applies the plan with an idempotency key derived from the operation id.
+2. The tool applies the plan, and is given an idempotency key derived from the operation id.
 3. Its **receipt** is committed.
 
 On resume, a receipt means the effect happened: the recorded result is returned and the tool is
@@ -129,9 +133,12 @@ is called again **with the same plan and the same key**.
 
 **The contract a tool must meet:** applying the same plan twice with the same key has the effect of
 applying it once. The file tools meet it by compare-and-swap. A plan holds the file's hash before
-and after the edit and the new content; applying it to a file already in its "after" state does
-nothing, and applying it to a file in neither state refuses. An HTTP tool meets it by sending the
-key as an `Idempotency-Key` header to a server that honours it. A tool that cannot meet the
+and after the edit, plus the new content. Applying it to a file already in its "after" state does
+nothing, and applying it to a file in neither state refuses. The file tools receive the key but do
+not check it; the key only goes into the write log. Compare-and-swap alone makes a retried plan a
+no-op, so the crash results below rest on compare-and-swap plus the log, not on the key. An HTTP
+tool would meet the contract by sending the key as an `Idempotency-Key` header to a server that
+honours it. None ships here. A tool that cannot meet the
 contract should not be retried automatically; mark it destructive so a human decides.
 
 Model calls go through the same log without the intent step: the reply is stored, and a resumed
@@ -234,15 +241,22 @@ the operation log; **naive** is the same checkpoints with writes applied directl
 
 | study | mode | completed | runs with a write applied twice | tokens re-spent |
 |---|---|---|---|---|
-| random: 30 tasks x 4 crashes | oplog | 120/120 | 0 | 64,709 |
-| | naive | 120/120 | 14 | 100,772 |
-| exhaustive: 3 tasks, every point x step | oplog | 247/247 | 0 | 108,254 |
-| | naive | 247/247 | 22 | 216,508 |
+| random: 30 tasks x 4 crashes | oplog | 120/120 | 0 | 69,752 |
+| | naive | 120/120 | 14 (11 changelog, 3 code) | 99,646 |
+| exhaustive: 3 tasks, every point x step | oplog | 247/247 | 0 | 108,086 |
+| | naive | 247/247 | 22 (all changelog) | 216,172 |
+
+What this covers: one process writing to its own workspace, killed at five named points around
+each step (after a model reply, after a write's intent, after the write, after its receipt, after
+the checkpoint). A test in the suite also kills the process at random moments on a timer, at no
+named point. Concurrent writers and crashes inside SQLite or the filesystem are not tested.
 
 With the operation log, the only re-spent tokens are model calls whose reply arrived but whose
 receipt was not yet committed. Scripted-agent token counts are estimates (characters / 3). Naive
-runs still "complete" because the scorer checks `shop/` and not the changelog; one naive duplicate
-inserted a code block twice.
+runs still "complete" because the scorer checks `shop/` and not the changelog. The 3 code
+duplicates were one crash position (right after the write at step 10) hit on two tasks, one of
+them twice. Each re-ran an edit that inserts `total = self.total()` in `Cart.checkout`, leaving the
+line there twice, and the hidden tests still passed.
 
 With the study's model (3 tasks x 2 random crashes, 12 episodes): oplog 6/6 completed with 0 tokens
 re-spent; naive 5/6, 2,520 tokens re-spent. In the naive failure, the resumed step re-ran an edit

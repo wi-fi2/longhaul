@@ -1,0 +1,27 @@
+{
+  "bare": {
+    "loop": 9,
+    "no_edit": 6,
+    "out_of_turns": 12,
+    "passed": 9
+  },
+  "gates": {
+    "loop": 8,
+    "no_edit": 6,
+    "out_of_turns": 12,
+    "passed": 10
+  },
+  "handoff": {
+    "loop": 2,
+    "no_edit": 7,
+    "out_of_turns": 17,
+    "passed": 10
+  },
+  "full": {
+    "finished_wrong": 1,
+    "loop": 3,
+    "no_edit": 6,
+    "out_of_turns": 14,
+    "passed": 12
+  }
+}

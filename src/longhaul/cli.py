@@ -9,7 +9,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from . import crash
+from . import crash, manifest
 
 
 def _llm(args: argparse.Namespace) -> dict:
@@ -27,6 +27,7 @@ def _agent_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--base-url", default="http://localhost:11434/v1", help="any OpenAI-compatible endpoint")
     p.add_argument("--api-key-env", default=None, help="name of the environment variable holding the key")
     p.add_argument("--temperature", type=float, default=0.7)
+    p.add_argument("--model-digest", help="stop at launch unless the Ollama model's manifest or weights digest starts with this")
 
 
 def _report_result(result, run_dir: Path) -> int:
@@ -104,7 +105,10 @@ def cmd_bench(args: argparse.Namespace) -> int:
     from .runs import RunSpec
     out = Path(args.out)
     base = RunSpec(task="", agent=args.agent, llm=_llm(args), seed=args.trial_seed)
-    run_bench(_task_ids(args), args.configs.split(","), args.k, base, out, Path(args.runs_dir), workers=args.workers,
+    tasks = _task_ids(args)
+    manifest.launch("bench", dataclasses.asdict(base), {"tasks": tasks, "configs": args.configs.split(","), "k": args.k,
+                    "trial_seed": args.trial_seed, "workers": args.workers}, out, args.model_digest)
+    run_bench(tasks, args.configs.split(","), args.k, base, out, Path(args.runs_dir), workers=args.workers,
               keep_runs=not args.discard_runs)
     print(render(summarize(read_results(out), k=args.k, configs=args.configs.split(","))))
     return 0
@@ -118,9 +122,13 @@ def cmd_crash(args: argparse.Namespace) -> int:
     # Episodes already in the results file are skipped, keyed by their replicate index as well as the
     # crash position: two random draws can land on the same (point, step), and both are kept.
     done = {(r["task"], r["oplog"], r.get("replicate"), r["point"], r["step"]) for r in read_results(out)}
-    for task in _task_ids(args):
-        # The scripted agent's plan grows with the bug count, so it gets room past the study's turn cap.
-        settings = {"max_turns": 40} if args.agent == "scripted" else {}
+    # The scripted agent's plan grows with the bug count, so it gets room past the study's turn cap.
+    settings = {"max_turns": 40} if args.agent == "scripted" else {}
+    tasks = _task_ids(args)
+    manifest.launch("crash", dataclasses.asdict(RunSpec(task="", agent=args.agent, llm=_llm(args), settings=settings)),
+                    {"tasks": tasks, "crashes": args.crashes, "exhaustive": args.exhaustive, "modes": args.modes, "seed": args.seed},
+                    out, args.model_digest)
+    for task in tasks:
         base = RunSpec(task=task, config="full", agent=args.agent, llm=_llm(args), script={"changelog": True}, settings=settings)
         seen = reference_steps(base, root / task / "reference")
         plan = [(p, s) for p, steps in sorted(seen.items()) for s in sorted(steps)] if args.exhaustive \

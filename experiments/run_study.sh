@@ -3,6 +3,9 @@
 #   OLLAMA_HOST=127.0.0.1:11435 OLLAMA_NUM_PARALLEL=1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_MAX_LOADED_MODELS=1 ollama serve
 #   ollama create longhaul-qwen2.5-coder-7b -f experiments/Modelfile
 # (port 11435: a server for this model alone; another job shared the default one, see docs/study.md)
+# The study predates two things a rerun gets by default: pytest output normalised before the model sees
+# it, and a launch manifest (<results>.manifest.jsonl). Add --model-digest 60e05f210007 to the llm commands
+# below to stop a launch whose model was built from other weights (see experiments/Modelfile).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

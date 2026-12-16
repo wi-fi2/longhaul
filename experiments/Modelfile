@@ -1,7 +1,14 @@
 # The model every configuration of the study used: Qwen2.5-Coder-7B-Instruct, Q4_K_M, from the
-# Ollama library tag qwen2.5-coder:7b-instruct-q4_K_M (manifest dae161e27b0e, weights blob
-# sha256:60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463), with an 8k context.
-# Ollama's OpenAI-compatible endpoint ignores num_ctx in requests, so it is set here.
+# Ollama library tag qwen2.5-coder:7b-instruct-q4_K_M, with an 8k context. Ollama's
+# OpenAI-compatible endpoint ignores num_ctx in requests, so it is set here.
+#
+# FROM names a tag, and Ollama resolves a tag when the model is created, so this file does not pin
+# the weights by itself. What the tag resolved to on the study machine: manifest dae161e27b0e,
+# weights blob sha256:60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463. The model
+# built from this file there, longhaul-qwen2.5-coder-7b, has manifest digest b3c6b2f9f36a (its
+# manifest was written before the study's first episode and is built from that blob). The study did
+# not check a digest at launch; runs since record both digests in <results>.manifest.jsonl, and
+# `--model-digest 60e05f210007` stops a launch whose model was built from other weights.
 #
 #   ollama pull qwen2.5-coder:7b-instruct-q4_K_M
 #   ollama create longhaul-qwen2.5-coder-7b -f experiments/Modelfile

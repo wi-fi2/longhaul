@@ -66,8 +66,10 @@ class Session:
             policy = LLMPolicy(ChatClient(**spec.llm))
         self.store = Store(self.run_dir / "longhaul.db") if self.features.durable else Store()
         self.tracer = Tracer(self.run_dir / "trace.jsonl", trace_id=meta["trace_id"])
-        self.workspace = Workspace(self.run_dir / "workspace", applied_log=self.run_dir / "applied.jsonl")
-        self.runner = build(self.features, settings_of(spec), policy, self.workspace, self.store, tracer=self.tracer)
+        settings = settings_of(spec)
+        self.workspace = Workspace(self.run_dir / "workspace", applied_log=self.run_dir / "applied.jsonl",
+                                   normalize_output=settings.normalize_test_output)
+        self.runner = build(self.features, settings, policy, self.workspace, self.store, tracer=self.tracer)
 
     @classmethod
     def create(cls, spec: RunSpec, run_dir: str | Path) -> Session:

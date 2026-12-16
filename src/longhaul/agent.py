@@ -44,6 +44,7 @@ class Settings:
     max_turns: int = 16          # model calls per run, in every configuration
     observation_chars: int = 2500
     seed: int = 0
+    normalize_test_output: bool = True  # strip pytest timings and object addresses; False reproduces the study's observations
     budget: Budget = field(default_factory=lambda: Budget(max_tokens=100_000, max_seconds=1800))
 
 

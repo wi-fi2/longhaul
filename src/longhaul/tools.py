@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -86,11 +87,28 @@ def _sha(text: str | None) -> str | None:
     return None if text is None else hashlib.sha256(text.encode()).hexdigest()
 
 
+_TIMING = re.compile(r" in \d+(?:\.\d+)?s\b")
+_ADDRESS = re.compile(r"\b0x[0-9a-fA-F]+\b")
+
+
+def normalize_test_output(text: str) -> str:
+    """Drop pytest's run times ("in 0.43s") and mask object addresses (0x106c5d4f0), which change from run to run."""
+    return _ADDRESS.sub("0x?", _TIMING.sub("", text))
+
+
 class Workspace:
-    def __init__(self, root: str | Path, test_timeout: float = 120, applied_log: str | Path | None = None):
+    """`normalize_output` (on by default) strips run-to-run noise from test output before the agent sees it.
+
+    The committed study ran before this option existed: its observations carry pytest timings and
+    object addresses (docs/study.md, "Noise").
+    """
+
+    def __init__(self, root: str | Path, test_timeout: float = 120, applied_log: str | Path | None = None,
+                 normalize_output: bool = True):
         self.root = Path(root).resolve()
         self.test_timeout = test_timeout
         self.applied_log = Path(applied_log) if applied_log else None
+        self.normalize_output = normalize_output
 
     def resolve(self, path: str) -> Path:
         full = (self.root / path).resolve()
@@ -122,6 +140,8 @@ class Workspace:
         except subprocess.TimeoutExpired:
             return TestRun(False, f"pytest timed out after {self.test_timeout:.0f}s", ["timeout"])
         out = (proc.stdout + proc.stderr).strip()
+        if self.normalize_output:
+            out = normalize_test_output(out)
         failing = [line.split(" ")[1] for line in out.splitlines() if line.startswith(("FAILED ", "ERROR ")) and " " in line]
         if proc.returncode == 0:
             return TestRun(True, out.splitlines()[-1] if out else "all tests passed", [])

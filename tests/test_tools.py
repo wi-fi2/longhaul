@@ -4,7 +4,7 @@ import pytest
 
 from longhaul import gates
 from longhaul.bench.tasks import materialize, task_from_id
-from longhaul.tools import ToolError, Workspace, replace_ignoring_indent
+from longhaul.tools import ToolError, Workspace, normalize_test_output, replace_ignoring_indent
 
 
 @pytest.fixture
@@ -61,6 +61,14 @@ def test_replace_tolerates_wrong_indentation_when_the_match_is_unique(ws):
     assert plan["content"].count("\n") == before.count("\n")
     with pytest.raises(ToolError, match="not found"):  # ambiguous or absent blocks still fail
         ws.plan_write("replace_in_file", {"path": "shop/cart.py", "old": "return\n", "new": ""})
+
+
+def test_test_output_is_normalised_by_default(ws):
+    assert "passed in" in Workspace(ws.root, normalize_output=False).run_tests().summary
+    summary = ws.run_tests().summary
+    assert " passed" in summary and " passed in" not in summary
+    text = "AssertionError: <shop.cart.Cart object at 0x106c5d4f0>\n==== 6 failed, 49 passed in 0.43s ===="
+    assert normalize_test_output(text) == "AssertionError: <shop.cart.Cart object at 0x?>\n==== 6 failed, 49 passed ===="
 
 
 def test_loose_replace_keeps_the_matched_blocks_line_ending():

@@ -4,6 +4,8 @@ Each episode runs `longhaul run` in a subprocess armed to kill itself at (point,
 `longhaul resume` until the run ends. It reports whether the task still completed, how many writes
 physically happened more than once, whether the changelog gained duplicate lines, and how many
 model tokens were spent twice (tokens in the trace's model spans minus tokens in the final state).
+A write counts as duplicated when the write log holds its operation key more than once; the record
+lists the files those writes touched.
 
 `oplog=False` is the naive baseline: the same durable checkpoints, without the intent/receipt log.
 """
@@ -55,7 +57,10 @@ def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resum
     passed, _ = score(run_dir / "workspace")
     applied = [json.loads(line) for line in (run_dir / "applied.jsonl").read_text().splitlines()] \
         if (run_dir / "applied.jsonl").exists() else []
-    duplicated = sum(n - 1 for n in Counter(a["key"] for a in applied).values() if n > 1)
+    per_key = Counter(a["key"] for a in applied)
+    duplicated = sum(n - 1 for n in per_key.values() if n > 1)
+    paths = {a["key"]: a["path"] for a in applied}
+    duplicated_paths = sorted(paths[key] for key, n in per_key.items() if n > 1)
     changelog = (run_dir / "workspace" / "CHANGELOG.md").read_text().splitlines()
     entries = [line for line in changelog if line.startswith("- ")]
     spans = [s for s in read_spans(run_dir / "trace.jsonl") if s["name"] == "chat"]
@@ -64,7 +69,7 @@ def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resum
     return {"task": spec.task, "oplog": spec.features.get("oplog", True), "agent": spec.agent, "point": point, "step": step,
             "crashed": crashed, "resumes": resumes, "run_status": run["status"], "agent_status": state["status"],
             "completed": run["status"] == "done" and state["status"] == "finished" and passed, "passed": passed,
-            "duplicated_writes": duplicated, "changelog_entries": len(entries),
+            "duplicated_writes": duplicated, "duplicated_paths": duplicated_paths, "changelog_entries": len(entries),
             "changelog_duplicates": len(entries) - len(set(entries)),
             "tokens_state": state_tokens, "tokens_trace": trace_tokens, "tokens_respent": trace_tokens - state_tokens,
             "crash_stderr": first.stderr[-500:] if not crashed and first.returncode != 0 else ""}

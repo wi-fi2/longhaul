@@ -156,6 +156,10 @@ def cmd_crash_report(records: list[dict]) -> int:
         print(f"  completed after resume: {sum(r['completed'] for r in rs)}/{len(rs)}")
         print(f"  episodes with a duplicated write: {sum(r['duplicated_writes'] > 0 for r in rs)}; "
               f"with a duplicated changelog line: {sum(r['changelog_duplicates'] > 0 for r in rs)}")
+        dup_paths = Counter(p for r in rs for p in r.get("duplicated_paths", []))
+        if dup_paths:
+            print(f"  files written twice: {dict(dup_paths)}; episodes with one that still passed: "
+                  f"{sum(r['passed'] for r in rs if r['duplicated_writes'])}")
         print(f"  tokens re-spent: total {sum(r['tokens_respent'] for r in rs):,}, "
               f"mean {sum(r['tokens_respent'] for r in rs) / len(rs):,.0f} per episode")
         print(f"  crash points: {dict(Counter(r['point'] for r in rs))}")

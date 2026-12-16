@@ -17,7 +17,9 @@ called again with the same plan and the same key.
 **The contract a tool must meet:** applying the same plan twice with the same key has the effect
 of applying it once. The file tools here meet it by compare-and-swap: the plan holds the file's
 hash before and after, and applying finds the file already in its "after" state and does nothing.
-An HTTP tool meets it by sending the key as an Idempotency-Key header to a server that honours it.
+They receive the key but do not check it (it is only written to the write log); compare-and-swap
+alone makes the retry a no-op. An HTTP tool would meet the contract by sending the key as an
+Idempotency-Key header to a server that honours it; none is included here.
 
 Calls without side effects (the model, file reads) go through `memo`, which stores the result so
 a resumed run reuses it instead of paying for it again.

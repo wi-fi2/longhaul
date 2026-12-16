@@ -178,7 +178,10 @@ class Workspace:
         return {"tool": tool, "path": args["path"], "pre": _sha(current), "post": _sha(content), "content": content}
 
     def apply_plan(self, plan: dict, key: str) -> str:
-        """Compare-and-swap: idempotent under the key, and refuses to clobber a file someone else changed."""
+        """Compare-and-swap: idempotent, and refuses to clobber a file someone else changed.
+
+        Idempotency comes from the hashes, not from `key`, which is only recorded in the write log.
+        """
         now = _sha(self._read(plan["path"]))
         if now == plan["post"]:  # applied before a crash: report it as a fresh apply would, so the agent sees the same thing
             return self._describe(plan["tool"], plan["path"])

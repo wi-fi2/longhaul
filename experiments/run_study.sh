@@ -19,5 +19,7 @@ longhaul crash --agent scripted --seed 0 --tasks 3 --exhaustive --out results/cr
 longhaul crash --agent llm --model longhaul-qwen2.5-coder-7b --base-url http://127.0.0.1:11435/v1 \
   --task-ids 1-001-b12,1-006-b12,1-002-b12 --crashes 2 --modes oplog,naive --out results/crash_llm.jsonl --runs-dir runs/crash_llm
 
-# How the study's episodes ended (reads runs/study, which is not committed).
-python experiments/failure_modes.py runs/study results/study.jsonl > results/failure_modes.json
+# Pack the transcripts, reply histories, tool sequences and write logs from runs/study (not committed)
+# into results/study_runs.jsonl.gz, then derive every number the README quotes from committed files.
+python experiments/pack_study.py runs/study results/study.jsonl results/study_runs.jsonl.gz
+python experiments/analyze_study.py results/study.jsonl results/study_runs.jsonl.gz > results/study_analysis.json

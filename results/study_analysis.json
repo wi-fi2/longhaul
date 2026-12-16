@@ -1,0 +1,160 @@
+{
+  "divergence_bare_vs_gates": {
+    "pairs": 36,
+    "transcripts_identical": 4,
+    "first_diff_at_observation": 29,
+    "first_diff_at_reply": 3,
+    "masked_transcripts_identical": 17,
+    "masked_first_diff_at_observation": 8,
+    "masked_first_diff_at_reply": 11,
+    "replies_identical": 24,
+    "replies_differ": 12,
+    "replies_differ_after_gate": 1,
+    "replies_differ_prompt_byte_identical": 3,
+    "replies_differ_prompt_identical_masked": 8,
+    "outcome_changes": 3,
+    "outcome_changes_replies_identical": 0,
+    "divergent_pairs": [
+      {
+        "task": "1-001-b12",
+        "trial": 2,
+        "first_differing_reply": 5,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-003-b12",
+        "trial": 1,
+        "first_differing_reply": 4,
+        "prompt_before_it": "prompt_byte_identical",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-004-b12",
+        "trial": 0,
+        "first_differing_reply": 2,
+        "prompt_before_it": "prompt_byte_identical",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-007-b12",
+        "trial": 2,
+        "first_differing_reply": 4,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-008-b12",
+        "trial": 0,
+        "first_differing_reply": 1,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": true
+      },
+      {
+        "task": "1-008-b12",
+        "trial": 1,
+        "first_differing_reply": 2,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-009-b12",
+        "trial": 0,
+        "first_differing_reply": 0,
+        "prompt_before_it": "prompt_byte_identical",
+        "outcome_changed": true
+      },
+      {
+        "task": "1-009-b12",
+        "trial": 1,
+        "first_differing_reply": 1,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": true
+      },
+      {
+        "task": "1-010-b12",
+        "trial": 0,
+        "first_differing_reply": 7,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-010-b12",
+        "trial": 2,
+        "first_differing_reply": 1,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-011-b12",
+        "trial": 1,
+        "first_differing_reply": 5,
+        "prompt_before_it": "prompt_identical_masked",
+        "outcome_changed": false
+      },
+      {
+        "task": "1-011-b12",
+        "trial": 2,
+        "first_differing_reply": 9,
+        "prompt_before_it": "after_gate",
+        "outcome_changed": false
+      }
+    ]
+  },
+  "same_condition": {
+    "full_vs_handoff": {
+      "pairs": 36,
+      "outcome_changes": 2,
+      "towards_full": 2,
+      "deletes_requested": 0,
+      "max_tokens_in_an_episode": 33875
+    },
+    "bare_vs_gates_no_gate_fired": {
+      "pairs": 33,
+      "outcome_changes": 3
+    },
+    "total": {
+      "pairs": 69,
+      "outcome_changes": 5
+    }
+  },
+  "failure_modes": {
+    "by_config": {
+      "bare": {
+        "loop": 9,
+        "no_edit": 6,
+        "out_of_turns": 12,
+        "passed": 9
+      },
+      "gates": {
+        "loop": 8,
+        "no_edit": 6,
+        "out_of_turns": 12,
+        "passed": 10
+      },
+      "handoff": {
+        "loop": 2,
+        "loop_unknown": 1,
+        "no_edit": 6,
+        "out_of_turns": 17,
+        "passed": 10
+      },
+      "full": {
+        "finished_wrong": 1,
+        "loop": 6,
+        "no_edit": 5,
+        "out_of_turns": 12,
+        "passed": 12
+      }
+    },
+    "loop_unknown": [
+      {
+        "task": "1-000-b12",
+        "config": "handoff",
+        "trial": 2
+      }
+    ],
+    "stopped_at_turn_limit": 109,
+    "episodes": 144
+  }
+}

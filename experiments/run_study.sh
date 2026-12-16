@@ -17,6 +17,7 @@ longhaul report results/study.jsonl --json results/study_summary.json
 # Crash study with the keyless scripted agent: random kills, then every point at every step.
 longhaul crash --agent scripted --seed 0 --tasks 30 --crashes 4 --out results/crash_scripted_random.jsonl --runs-dir runs/crash_random
 longhaul crash --agent scripted --seed 0 --tasks 3 --exhaustive --out results/crash_scripted_exhaustive.jsonl --runs-dir runs/crash_exhaustive
+# (the two scripted crash studies above were rerun after the crash-draw and output-normalisation changes)
 
 # Crash study with the model: three study tasks it solved, two random kills each, both modes.
 longhaul crash --agent llm --model longhaul-qwen2.5-coder-7b --base-url http://127.0.0.1:11435/v1 \
@@ -26,3 +27,7 @@ longhaul crash --agent llm --model longhaul-qwen2.5-coder-7b --base-url http://1
 # into results/study_runs.jsonl.gz, then derive every number the README quotes from committed files.
 python experiments/pack_study.py runs/study results/study.jsonl results/study_runs.jsonl.gz
 python experiments/analyze_study.py results/study.jsonl results/study_runs.jsonl.gz > results/study_analysis.json
+
+# The crash numbers the README quotes, from the three crash results files.
+python experiments/analyze_crash.py results/crash_scripted_random.jsonl results/crash_scripted_exhaustive.jsonl \
+  results/crash_llm.jsonl > results/crash_analysis.json

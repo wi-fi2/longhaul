@@ -1,0 +1,149 @@
+{
+  "crash_scripted_random.jsonl": {
+    "oplog": {
+      "episodes": 120,
+      "crashed": 120,
+      "completed": 120,
+      "passed": 120,
+      "episodes_with_duplicate_write": 0,
+      "episodes_with_duplicate_changelog_line": 0,
+      "duplicates_by_point": {
+        "after_checkpoint": "0 of 24",
+        "after_effect": "0 of 17",
+        "after_intent": "0 of 30",
+        "after_llm": "0 of 28",
+        "after_receipt": "0 of 21"
+      },
+      "duplicated_files": {},
+      "duplicate_episodes_still_passed": 0,
+      "tokens_respent": 69752,
+      "tokens_respent_mean": 581,
+      "tokens_respent_by_point": {
+        "after_llm": 69752
+      },
+      "distinct_positions": 117
+    },
+    "naive": {
+      "episodes": 120,
+      "crashed": 120,
+      "completed": 120,
+      "passed": 120,
+      "episodes_with_duplicate_write": 14,
+      "episodes_with_duplicate_changelog_line": 11,
+      "duplicates_by_point": {
+        "after_checkpoint": "0 of 24",
+        "after_effect": "11 of 17",
+        "after_intent": "0 of 30",
+        "after_llm": "0 of 28",
+        "after_receipt": "3 of 21"
+      },
+      "duplicated_files": {
+        "CHANGELOG.md": 11,
+        "shop/cart.py": 3
+      },
+      "duplicate_episodes_still_passed": 14,
+      "tokens_respent": 99646,
+      "tokens_respent_mean": 830,
+      "tokens_respent_by_point": {
+        "after_llm": 69752,
+        "after_receipt": 29894
+      },
+      "distinct_positions": 117
+    }
+  },
+  "crash_scripted_exhaustive.jsonl": {
+    "oplog": {
+      "episodes": 247,
+      "crashed": 247,
+      "completed": 247,
+      "passed": 247,
+      "episodes_with_duplicate_write": 0,
+      "episodes_with_duplicate_changelog_line": 0,
+      "duplicates_by_point": {
+        "after_checkpoint": "0 of 91",
+        "after_effect": "0 of 22",
+        "after_intent": "0 of 22",
+        "after_llm": "0 of 45",
+        "after_receipt": "0 of 67"
+      },
+      "duplicated_files": {},
+      "duplicate_episodes_still_passed": 0,
+      "tokens_respent": 108086,
+      "tokens_respent_mean": 438,
+      "tokens_respent_by_point": {
+        "after_llm": 108086
+      },
+      "distinct_positions": 247
+    },
+    "naive": {
+      "episodes": 247,
+      "crashed": 247,
+      "completed": 247,
+      "passed": 247,
+      "episodes_with_duplicate_write": 22,
+      "episodes_with_duplicate_changelog_line": 22,
+      "duplicates_by_point": {
+        "after_checkpoint": "0 of 91",
+        "after_effect": "11 of 22",
+        "after_intent": "0 of 22",
+        "after_llm": "0 of 45",
+        "after_receipt": "11 of 67"
+      },
+      "duplicated_files": {
+        "CHANGELOG.md": 22
+      },
+      "duplicate_episodes_still_passed": 22,
+      "tokens_respent": 216172,
+      "tokens_respent_mean": 875,
+      "tokens_respent_by_point": {
+        "after_llm": 108086,
+        "after_receipt": 108086
+      },
+      "distinct_positions": 247
+    }
+  },
+  "crash_llm.jsonl": {
+    "oplog": {
+      "episodes": 6,
+      "crashed": 6,
+      "completed": 6,
+      "passed": 6,
+      "episodes_with_duplicate_write": 0,
+      "episodes_with_duplicate_changelog_line": 0,
+      "duplicates_by_point": {
+        "after_checkpoint": "0 of 1",
+        "after_effect": "0 of 1",
+        "after_intent": "0 of 1",
+        "after_receipt": "0 of 3"
+      },
+      "duplicated_files": {},
+      "duplicate_episodes_still_passed": 0,
+      "tokens_respent": 0,
+      "tokens_respent_mean": 0,
+      "tokens_respent_by_point": {},
+      "distinct_positions": 6
+    },
+    "naive": {
+      "episodes": 6,
+      "crashed": 6,
+      "completed": 5,
+      "passed": 6,
+      "episodes_with_duplicate_write": 0,
+      "episodes_with_duplicate_changelog_line": 0,
+      "duplicates_by_point": {
+        "after_checkpoint": "0 of 1",
+        "after_effect": "0 of 1",
+        "after_intent": "0 of 1",
+        "after_receipt": "0 of 3"
+      },
+      "duplicated_files": {},
+      "duplicate_episodes_still_passed": 0,
+      "tokens_respent": 2520,
+      "tokens_respent_mean": 420,
+      "tokens_respent_by_point": {
+        "after_receipt": 2520
+      },
+      "distinct_positions": 6
+    }
+  }
+}

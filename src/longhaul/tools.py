@@ -75,8 +75,11 @@ def replace_ignoring_indent(text: str, old: str, new: str) -> str | None:
         lead = len(line) - len(line.lstrip())
         return " " * max(0, lead + shift) + line.lstrip()
 
-    body = "".join(fit(line) + "\n" for line in new.splitlines())
-    return "".join(lines[:start]) + body + "".join(lines[start + len(key):])
+    end = start + len(key)
+    new_lines = new.splitlines()
+    # Keep the matched block's own line ending: a block at the end of a file without a final newline stays without one.
+    body = "\n".join(fit(line) for line in new_lines) + ("\n" if new_lines and lines[end - 1].endswith("\n") else "")
+    return "".join(lines[:start]) + body + "".join(lines[end:])
 
 
 def _sha(text: str | None) -> str | None:

@@ -28,13 +28,15 @@ class HandoffNote:
     def render(self) -> str:
         done = "\n".join(f"- {item}" for item in self.done[-15:]) or "- nothing yet"
         failing = "\n".join(f"- {t}" for t in self.failing_tests[:15]) or "- unknown: tests have not been run since the last change"
-        return (f"{self.goal}\n\n"
-                f"## Handoff note (context reset {self.resets})\n"
-                "Your earlier conversation was cleared to free up context. This note is what you know.\n\n"
-                f"Done so far:\n{done}\n\n"
-                f"Failing tests at the last run:\n{failing}\n\n"
-                f"Your plan before the reset: {self.next_step or '(none stated)'}\n\n"
-                "Files may have changed since you last read them: read a file again before editing it.")
+        return (
+            f"{self.goal}\n\n"
+            f"## Handoff note (context reset {self.resets})\n"
+            "Your earlier conversation was cleared to free up context. This note is what you know.\n\n"
+            f"Done so far:\n{done}\n\n"
+            f"Failing tests at the last run:\n{failing}\n\n"
+            f"Your plan before the reset: {self.next_step or '(none stated)'}\n\n"
+            "Files may have changed since you last read them: read a file again before editing it."
+        )
 
 
 def should_reset(messages: list[dict], limit_tokens: int) -> bool:

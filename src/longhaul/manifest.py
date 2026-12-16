@@ -59,9 +59,15 @@ def ollama_info(base_url: str, model: str) -> dict | None:
     except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError):
         pass
     details = entry.get("details", {})
-    return {"ollama_version": version, "model_name": entry["name"], "model_digest": entry.get("digest"),
-            "weights_digest": weights, "quantization": details.get("quantization_level"),
-            "parameter_size": details.get("parameter_size"), "family": details.get("family")}
+    return {
+        "ollama_version": version,
+        "model_name": entry["name"],
+        "model_digest": entry.get("digest"),
+        "weights_digest": weights,
+        "quantization": details.get("quantization_level"),
+        "parameter_size": details.get("parameter_size"),
+        "family": details.get("family"),
+    }
 
 
 def build(command: str, spec: dict, run: dict, expect_digest: str | None = None) -> dict:
@@ -69,9 +75,17 @@ def build(command: str, spec: dict, run: dict, expect_digest: str | None = None)
     from .runs import RunSpec, settings_of
 
     settings = dataclasses.asdict(settings_of(RunSpec(**spec)))
-    manifest: dict[str, Any] = {"created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "command": command, "longhaul": __version__,
-                                "python": platform.python_version(), "platform": platform.platform(terse=True),
-                                "agent": spec["agent"], "llm": spec.get("llm", {}), "settings": settings, "run": run}
+    manifest: dict[str, Any] = {
+        "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "command": command,
+        "longhaul": __version__,
+        "python": platform.python_version(),
+        "platform": platform.platform(terse=True),
+        "agent": spec["agent"],
+        "llm": spec.get("llm", {}),
+        "settings": settings,
+        "run": run,
+    }
     server = None
     if spec["agent"] == "llm":
         llm = spec.get("llm", {})

@@ -31,8 +31,7 @@ def approve_outside_code(payload: dict) -> dict:
 
 def episode(spec: RunSpec, run_dir: Path, trial: int, approver: Callable[[dict], dict] = approve_outside_code) -> dict:
     wall = time.monotonic()
-    record = {"task": spec.task, "config": spec.config, "trial": trial, "seed": spec.seed,
-              "model": spec.llm.get("model", "scripted")}
+    record = {"task": spec.task, "config": spec.config, "trial": trial, "seed": spec.seed, "model": spec.llm.get("model", "scripted")}
     try:
         session = Session.create(spec, run_dir)
         result = session.start(f"{spec.task}-{spec.config}-{trial}")
@@ -45,10 +44,23 @@ def episode(spec: RunSpec, run_dir: Path, trial: int, approver: Callable[[dict],
     passed, detail = score(run_dir / "workspace")
     s = result.state
     (run_dir / "transcript.json").write_text(json.dumps(dataclasses.asdict(s), indent=1))
-    return {**record, "passed": passed, "score_detail": detail, "graph_status": result.status, "status": s.status,
-            "stop_reason": s.stop_reason, "turns": s.turns, "input_tokens": s.input_tokens, "output_tokens": s.output_tokens,
-            "agent_seconds": round(s.seconds, 1), "wall_seconds": round(time.monotonic() - wall, 1), "resets": s.resets,
-            "gate_rejections": s.gate_rejections, "parse_errors": s.parse_errors, "interrupts": s.interrupts}
+    return {
+        **record,
+        "passed": passed,
+        "score_detail": detail,
+        "graph_status": result.status,
+        "status": s.status,
+        "stop_reason": s.stop_reason,
+        "turns": s.turns,
+        "input_tokens": s.input_tokens,
+        "output_tokens": s.output_tokens,
+        "agent_seconds": round(s.seconds, 1),
+        "wall_seconds": round(time.monotonic() - wall, 1),
+        "resets": s.resets,
+        "gate_rejections": s.gate_rejections,
+        "parse_errors": s.parse_errors,
+        "interrupts": s.interrupts,
+    }
 
 
 def read_results(path: Path) -> list[dict]:
@@ -57,11 +69,19 @@ def read_results(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def run_bench(tasks: list[str], configs: list[str], k: int, base: RunSpec, out: Path, run_root: Path,
-              workers: int = 1, keep_runs: bool = True, log: Callable[[str], None] = print) -> list[dict]:
+def run_bench(
+    tasks: list[str],
+    configs: list[str],
+    k: int,
+    base: RunSpec,
+    out: Path,
+    run_root: Path,
+    workers: int = 1,
+    keep_runs: bool = True,
+    log: Callable[[str], None] = print,
+) -> list[dict]:
     done = {(r["task"], r["config"], r["trial"]) for r in read_results(out) if "error" not in r}
-    jobs = [(trial, task, config) for task in tasks for trial in range(k) for config in configs
-            if (task, config, trial) not in done]
+    jobs = [(trial, task, config) for task in tasks for trial in range(k) for config in configs if (task, config, trial) not in done]
     log(f"{len(done)} episodes already in {out}; {len(jobs)} to run")
     lock = threading.Lock()
     out.parent.mkdir(parents=True, exist_ok=True)

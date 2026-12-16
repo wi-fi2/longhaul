@@ -73,8 +73,12 @@ def test_test_output_is_normalised_by_default(ws):
 
 def test_loose_replace_keeps_the_matched_blocks_line_ending():
     no_final_newline = "def f(x):\n    if x:\n        return 1"
-    assert replace_ignoring_indent(no_final_newline, "if x:\n    return 1", "if x:\n    return 2") == \
-        "def f(x):\n    if x:\n        return 2"
+    assert (
+        replace_ignoring_indent(no_final_newline, "if x:\n    return 1", "if x:\n    return 2")
+        == "def f(x):\n    if x:\n        return 2"
+    )
     with_newline = no_final_newline + "\n\nprint(f(1))\n"
-    assert replace_ignoring_indent(with_newline, "if x:\n    return 1", "if x:\n    return 2\n") == \
-        "def f(x):\n    if x:\n        return 2\n\nprint(f(1))\n"
+    assert (
+        replace_ignoring_indent(with_newline, "if x:\n    return 1", "if x:\n    return 2\n")
+        == "def f(x):\n    if x:\n        return 2\n\nprint(f(1))\n"
+    )

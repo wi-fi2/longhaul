@@ -16,15 +16,27 @@ WEIGHTS = "60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463"
 
 class FakeOllama(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = {"/api/version": {"version": "0.5.7"},
-                "/api/tags": {"models": [{"name": "longhaul-qwen2.5-coder-7b:latest", "digest": "b3c6b2f9f36a" + "0" * 52,
-                                          "details": {"quantization_level": "Q4_K_M", "parameter_size": "7.6B"}}]}}.get(self.path)
+        body = {
+            "/api/version": {"version": "0.5.7"},
+            "/api/tags": {
+                "models": [
+                    {
+                        "name": "longhaul-qwen2.5-coder-7b:latest",
+                        "digest": "b3c6b2f9f36a" + "0" * 52,
+                        "details": {"quantization_level": "Q4_K_M", "parameter_size": "7.6B"},
+                    }
+                ]
+            },
+        }.get(self.path)
         self._send(body)
 
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        self._send({"modelfile": f"# comment\nFROM /somewhere/blobs/sha256-{WEIGHTS}\nPARAMETER num_ctx 8192\n"}
-                   if self.path == "/api/show" else None)
+        self._send(
+            {"modelfile": f"# comment\nFROM /somewhere/blobs/sha256-{WEIGHTS}\nPARAMETER num_ctx 8192\n"}
+            if self.path == "/api/show"
+            else None
+        )
 
     def _send(self, body):
         data = json.dumps(body).encode()

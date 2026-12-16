@@ -34,12 +34,12 @@ from .trace import Tracer
 class RunSpec:
     task: str
     config: str = "full"
-    agent: str = "scripted"            # scripted | llm
+    agent: str = "scripted"  # scripted | llm
     seed: int = 0
-    llm: dict = field(default_factory=dict)       # ChatClient fields: base_url, model, api_key_env, temperature, ...
+    llm: dict = field(default_factory=dict)  # ChatClient fields: base_url, model, api_key_env, temperature, ...
     features: dict = field(default_factory=dict)  # overrides of the configuration's switches
     settings: dict = field(default_factory=dict)  # overrides of Settings (budget as a dict)
-    script: dict = field(default_factory=dict)    # scripted agent options: changelog, cleanup
+    script: dict = field(default_factory=dict)  # scripted agent options: changelog, cleanup
 
 
 def features_of(spec: RunSpec) -> Features:
@@ -67,8 +67,9 @@ class Session:
         self.store = Store(self.run_dir / "longhaul.db") if self.features.durable else Store()
         self.tracer = Tracer(self.run_dir / "trace.jsonl", trace_id=meta["trace_id"])
         settings = settings_of(spec)
-        self.workspace = Workspace(self.run_dir / "workspace", applied_log=self.run_dir / "applied.jsonl",
-                                   normalize_output=settings.normalize_test_output)
+        self.workspace = Workspace(
+            self.run_dir / "workspace", applied_log=self.run_dir / "applied.jsonl", normalize_output=settings.normalize_test_output
+        )
         self.runner = build(self.features, settings, policy, self.workspace, self.store, tracer=self.tracer)
 
     @classmethod
@@ -83,8 +84,15 @@ class Session:
 
     def start(self, run_id: str | None = None) -> Result[AgentState]:
         run_id = run_id or uuid.uuid4().hex[:12]
-        with self.tracer.span("run", {"longhaul.run_id": run_id, "longhaul.task": self.spec.task, "longhaul.config": self.spec.config,
-                                      "gen_ai.request.model": self.spec.llm.get("model", "scripted")}):
+        with self.tracer.span(
+            "run",
+            {
+                "longhaul.run_id": run_id,
+                "longhaul.task": self.spec.task,
+                "longhaul.config": self.spec.config,
+                "gen_ai.request.model": self.spec.llm.get("model", "scripted"),
+            },
+        ):
             return self.runner.start(initial_state(self.task.issue()), run_id=run_id, meta=self.meta)
 
     def resume(self, run_id: str, answer: Any = _MISSING) -> Result[AgentState]:

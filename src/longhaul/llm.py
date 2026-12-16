@@ -38,8 +38,13 @@ class ChatClient:
     retries: int = 4
 
     def complete(self, messages: list[dict], seed: int | None = None) -> Completion:
-        body = {"model": self.model, "messages": messages, "temperature": self.temperature, "top_p": self.top_p,
-                "max_tokens": self.max_tokens}
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": self.temperature,
+            "top_p": self.top_p,
+            "max_tokens": self.max_tokens,
+        }
         if seed is not None:
             body["seed"] = seed
         headers = {"Content-Type": "application/json"}

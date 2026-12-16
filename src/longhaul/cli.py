@@ -32,14 +32,17 @@ def _agent_args(p: argparse.ArgumentParser) -> None:
 
 def _report_result(result, run_dir: Path) -> int:
     s = result.state
-    print(f"run {result.run_id}: {result.status} (agent: {s.status}{', ' + s.stop_reason if s.stop_reason else ''}) "
-          f"after {s.turns} turns, {s.input_tokens + s.output_tokens:,} tokens, {s.resets} context resets, "
-          f"{s.gate_rejections} gate rejections")
+    print(
+        f"run {result.run_id}: {result.status} (agent: {s.status}{', ' + s.stop_reason if s.stop_reason else ''}) "
+        f"after {s.turns} turns, {s.input_tokens + s.output_tokens:,} tokens, {s.resets} context resets, "
+        f"{s.gate_rejections} gate rejections"
+    )
     if result.status == "interrupted":
         print(f"waiting for approval: {json.dumps(result.interrupt)}")
         print(f"  longhaul resume --dir {run_dir} --approve    (or --reject)")
         return 3
     from .bench.tasks import score
+
     passed, detail = score(run_dir / "workspace")
     print(f"hidden tests: {'pass' if passed else 'FAIL'} ({detail})")
     return 0 if passed else 1
@@ -48,6 +51,7 @@ def _report_result(result, run_dir: Path) -> int:
 def _drive(session_or_dir, result, run_dir: Path, auto: bool):
     from .bench.runner import approve_outside_code
     from .runs import resume
+
     while auto and result.status == "interrupted":
         answer = approve_outside_code(result.interrupt)
         print(f"auto-{'approved' if answer['approve'] else 'declined'}: {json.dumps(result.interrupt)}")
@@ -57,6 +61,7 @@ def _drive(session_or_dir, result, run_dir: Path, auto: bool):
 
 def cmd_tasks(args: argparse.Namespace) -> int:
     from .bench.tasks import task_from_id
+
     if args.show:
         task = task_from_id(args.show)
         print(f"{task.id}: {', '.join(task.bugs)}\n\n{task.issue()}")
@@ -70,12 +75,19 @@ def cmd_tasks(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     from .runs import RunSpec, Session
+
     if args.spec:
         spec = RunSpec(**json.loads(Path(args.spec).read_text()))
     else:
-        spec = RunSpec(task=args.task, config=args.config, agent=args.agent, seed=args.seed, llm=_llm(args),
-                       features={"oplog": False} if args.no_oplog else {},
-                       script={"changelog": args.changelog, "cleanup": args.cleanup})
+        spec = RunSpec(
+            task=args.task,
+            config=args.config,
+            agent=args.agent,
+            seed=args.seed,
+            llm=_llm(args),
+            features={"oplog": False} if args.no_oplog else {},
+            script={"changelog": args.changelog, "cleanup": args.cleanup},
+        )
     run_dir = Path(args.dir)
     session = Session.create(spec, run_dir)
     result = _drive(session, session.start(args.run_id), run_dir, args.auto_approve)
@@ -84,6 +96,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def cmd_resume(args: argparse.Namespace) -> int:
     from .runs import resume
+
     run_dir = Path(args.dir)
     if args.approve or args.reject:
         result = resume(run_dir, args.run_id, {"approve": bool(args.approve)})
@@ -103,13 +116,20 @@ def cmd_bench(args: argparse.Namespace) -> int:
     from .bench.report import render, summarize
     from .bench.runner import read_results, run_bench
     from .runs import RunSpec
+
     out = Path(args.out)
     base = RunSpec(task="", agent=args.agent, llm=_llm(args), seed=args.trial_seed)
     tasks = _task_ids(args)
-    manifest.launch("bench", dataclasses.asdict(base), {"tasks": tasks, "configs": args.configs.split(","), "k": args.k,
-                    "trial_seed": args.trial_seed, "workers": args.workers}, out, args.model_digest)
-    run_bench(tasks, args.configs.split(","), args.k, base, out, Path(args.runs_dir), workers=args.workers,
-              keep_runs=not args.discard_runs)
+    manifest.launch(
+        "bench",
+        dataclasses.asdict(base),
+        {"tasks": tasks, "configs": args.configs.split(","), "k": args.k, "trial_seed": args.trial_seed, "workers": args.workers},
+        out,
+        args.model_digest,
+    )
+    run_bench(
+        tasks, args.configs.split(","), args.k, base, out, Path(args.runs_dir), workers=args.workers, keep_runs=not args.discard_runs
+    )
     print(render(summarize(read_results(out), k=args.k, configs=args.configs.split(","))))
     return 0
 
@@ -118,6 +138,7 @@ def cmd_crash(args: argparse.Namespace) -> int:
     from .bench.crash import crash_episode, plan_crashes, reference_steps
     from .bench.runner import read_results
     from .runs import RunSpec
+
     out, root = Path(args.out), Path(args.runs_dir)
     # Episodes already in the results file are skipped, keyed by their replicate index as well as the
     # crash position: two random draws can land on the same (point, step), and both are kept.
@@ -125,14 +146,21 @@ def cmd_crash(args: argparse.Namespace) -> int:
     # The scripted agent's plan grows with the bug count, so it gets room past the study's turn cap.
     settings = {"max_turns": 40} if args.agent == "scripted" else {}
     tasks = _task_ids(args)
-    manifest.launch("crash", dataclasses.asdict(RunSpec(task="", agent=args.agent, llm=_llm(args), settings=settings)),
-                    {"tasks": tasks, "crashes": args.crashes, "exhaustive": args.exhaustive, "modes": args.modes, "seed": args.seed},
-                    out, args.model_digest)
+    manifest.launch(
+        "crash",
+        dataclasses.asdict(RunSpec(task="", agent=args.agent, llm=_llm(args), settings=settings)),
+        {"tasks": tasks, "crashes": args.crashes, "exhaustive": args.exhaustive, "modes": args.modes, "seed": args.seed},
+        out,
+        args.model_digest,
+    )
     for task in tasks:
         base = RunSpec(task=task, config="full", agent=args.agent, llm=_llm(args), script={"changelog": True}, settings=settings)
         seen = reference_steps(base, root / task / "reference")
-        plan = [(p, s) for p, steps in sorted(seen.items()) for s in sorted(steps)] if args.exhaustive \
+        plan = (
+            [(p, s) for p, steps in sorted(seen.items()) for s in sorted(steps)]
+            if args.exhaustive
             else plan_crashes(seen, args.crashes, seed=f"{args.seed}:{task}")
+        )
         for n, (point, step) in enumerate(plan):
             for mode in args.modes.split(","):
                 spec = dataclasses.replace(base, features={"oplog": mode == "oplog"})
@@ -141,9 +169,11 @@ def cmd_crash(args: argparse.Namespace) -> int:
                 record = {**crash_episode(spec, root / task / f"{mode}-{n}", point, step), "replicate": n}
                 with open(out, "a") as fh:
                     fh.write(json.dumps(record) + "\n")
-                print(f"{task} {mode:5s} {point}@{step}: crashed={record['crashed']} completed={record['completed']} "
-                      f"dup_writes={record['duplicated_writes']} changelog_dups={record['changelog_duplicates']} "
-                      f"respent={record['tokens_respent']}")
+                print(
+                    f"{task} {mode:5s} {point}@{step}: crashed={record['crashed']} completed={record['completed']} "
+                    f"dup_writes={record['duplicated_writes']} changelog_dups={record['changelog_duplicates']} "
+                    f"respent={record['tokens_respent']}"
+                )
     return cmd_crash_report(read_results(out))
 
 
@@ -154,14 +184,20 @@ def cmd_crash_report(records: list[dict]) -> int:
             continue
         print(f"\n{'with the operation log' if oplog else 'naive resume (no operation log)'}: {len(rs)} crashed episodes")
         print(f"  completed after resume: {sum(r['completed'] for r in rs)}/{len(rs)}")
-        print(f"  episodes with a duplicated write: {sum(r['duplicated_writes'] > 0 for r in rs)}; "
-              f"with a duplicated changelog line: {sum(r['changelog_duplicates'] > 0 for r in rs)}")
+        print(
+            f"  episodes with a duplicated write: {sum(r['duplicated_writes'] > 0 for r in rs)}; "
+            f"with a duplicated changelog line: {sum(r['changelog_duplicates'] > 0 for r in rs)}"
+        )
         dup_paths = Counter(p for r in rs for p in r.get("duplicated_paths", []))
         if dup_paths:
-            print(f"  files written twice: {dict(dup_paths)}; episodes with one that still passed: "
-                  f"{sum(r['passed'] for r in rs if r['duplicated_writes'])}")
-        print(f"  tokens re-spent: total {sum(r['tokens_respent'] for r in rs):,}, "
-              f"mean {sum(r['tokens_respent'] for r in rs) / len(rs):,.0f} per episode")
+            print(
+                f"  files written twice: {dict(dup_paths)}; episodes with one that still passed: "
+                f"{sum(r['passed'] for r in rs if r['duplicated_writes'])}"
+            )
+        print(
+            f"  tokens re-spent: total {sum(r['tokens_respent'] for r in rs):,}, "
+            f"mean {sum(r['tokens_respent'] for r in rs) / len(rs):,.0f} per episode"
+        )
         print(f"  crash points: {dict(Counter(r['point'] for r in rs))}")
     return 0
 
@@ -169,6 +205,7 @@ def cmd_crash_report(records: list[dict]) -> int:
 def cmd_report(args: argparse.Namespace) -> int:
     from .bench.report import render, summarize
     from .bench.runner import read_results
+
     records = [r for path in args.results for r in read_results(Path(path))]
     if records and "oplog" in records[0]:
         return cmd_crash_report(records)
@@ -181,6 +218,7 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 def cmd_trace(args: argparse.Namespace) -> int:
     from .trace import attr, read_spans, to_otlp
+
     spans = read_spans(Path(args.dir) / "trace.jsonl")
     if args.otlp:
         print(json.dumps(to_otlp(spans)))

@@ -75,8 +75,15 @@ def pack(runs: Path, results: Path, out: Path) -> int:
             raise SystemExit(f"{run_dir}: {len(replies)} replies for {r['turns']} turns")
         applied = run_dir / "applied.jsonl"
         writes = [json.loads(x) for x in applied.read_text().splitlines()] if applied.exists() else []
-        episode = {"task": r["task"], "config": r["config"], "trial": r["trial"], "transcript": transcript,
-                   "replies": replies, "tools": _tools_from_trace(run_dir / "trace.jsonl"), "writes": writes}
+        episode = {
+            "task": r["task"],
+            "config": r["config"],
+            "trial": r["trial"],
+            "transcript": transcript,
+            "replies": replies,
+            "tools": _tools_from_trace(run_dir / "trace.jsonl"),
+            "writes": writes,
+        }
         lines.append(json.dumps(sanitize(episode), sort_keys=True))
     data = ("\n".join(lines) + "\n").encode()
     if _HOME.search(data.decode()):

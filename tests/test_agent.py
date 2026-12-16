@@ -108,6 +108,7 @@ def test_destructive_tools_wait_for_a_human(tmp_path, approve):
 
 def test_traces_are_otlp_shaped_and_count_tokens(tmp_path):
     from longhaul.trace import attr, read_spans, to_otlp
+
     Harness(tmp_path, TASK, solve_steps(task_from_id(TASK)), "full").start()
     spans = read_spans(tmp_path / "trace.jsonl")
     chats = [s for s in spans if s["name"] == "chat"]

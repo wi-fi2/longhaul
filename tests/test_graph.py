@@ -70,6 +70,7 @@ def approval_graph(calls: list) -> Graph[S]:
         calls.append("ran")
         answer = ctx.interrupt({"question": "go?"})
         return {"note": answer}
+
     return Graph(S).add_node("ask", ask).add_edge("ask", END).set_entry("ask")
 
 
@@ -96,6 +97,7 @@ def test_an_answer_survives_a_crash_while_the_node_acts_on_it(tmp_path):
         if crashes.pop() if crashes else False:
             raise SimulatedCrash("after the answer, before the checkpoint")
         return {"note": answer}
+
     g = Graph(S).add_node("ask", ask).add_edge("ask", END).set_entry("ask")
     g.compile(Store(tmp_path / "db")).start(S(), run_id="a")
     with pytest.raises(SimulatedCrash):

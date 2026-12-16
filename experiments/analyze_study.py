@@ -61,11 +61,23 @@ def _first_diff(a: list[dict], b: list[dict], f=lambda s: s) -> int | None:
 
 
 def divergence(recs: dict, eps: dict, a_cfg: str = "bare", b_cfg: str = "gates") -> dict:
-    out = {"pairs": 0, "transcripts_identical": 0, "first_diff_at_observation": 0, "first_diff_at_reply": 0,
-           "masked_transcripts_identical": 0, "masked_first_diff_at_observation": 0, "masked_first_diff_at_reply": 0,
-           "replies_identical": 0, "replies_differ": 0,
-           "replies_differ_after_gate": 0, "replies_differ_prompt_byte_identical": 0, "replies_differ_prompt_identical_masked": 0,
-           "outcome_changes": 0, "outcome_changes_replies_identical": 0, "divergent_pairs": []}
+    out = {
+        "pairs": 0,
+        "transcripts_identical": 0,
+        "first_diff_at_observation": 0,
+        "first_diff_at_reply": 0,
+        "masked_transcripts_identical": 0,
+        "masked_first_diff_at_observation": 0,
+        "masked_first_diff_at_reply": 0,
+        "replies_identical": 0,
+        "replies_differ": 0,
+        "replies_differ_after_gate": 0,
+        "replies_differ_prompt_byte_identical": 0,
+        "replies_differ_prompt_identical_masked": 0,
+        "outcome_changes": 0,
+        "outcome_changes_replies_identical": 0,
+        "divergent_pairs": [],
+    }
     for (task, cfg, trial), ea in sorted(eps.items()):
         if cfg != a_cfg or (task, b_cfg, trial) not in eps:
             continue
@@ -100,8 +112,9 @@ def divergence(recs: dict, eps: dict, a_cfg: str = "bare", b_cfg: str = "gates")
             rejected = ("Observation:\nEdit rejected", "Observation:\nfinish was rejected")
             assert any(m["content"].startswith(rejected) for m in before_b), task
         out["replies_differ_" + kind] += 1
-        out["divergent_pairs"].append({"task": task, "trial": trial, "first_differing_reply": j, "prompt_before_it": kind,
-                                       "outcome_changed": changed})
+        out["divergent_pairs"].append(
+            {"task": task, "trial": trial, "first_differing_reply": j, "prompt_before_it": kind, "outcome_changed": changed}
+        )
     return out
 
 
@@ -112,12 +125,17 @@ def same_condition(recs: dict) -> dict:
     no_gate = [(t, k) for t, k in tasks_trials if recs.get((t, "gates", k), {}).get("gate_rejections") == 0 and (t, "bare", k) in recs]
     bg_changed = [(t, k) for t, k in no_gate if recs[(t, "bare", k)]["passed"] != recs[(t, "gates", k)]["passed"]]
     budget_max = max(r["input_tokens"] + r["output_tokens"] for r in recs.values() if r["config"] == "full")
-    return {"full_vs_handoff": {"pairs": len(fh), "outcome_changes": len(fh_changed),
-                                "towards_full": sum(recs[(t, "full", k)]["passed"] for t, k in fh_changed),
-                                "deletes_requested": sum(recs[(t, "full", k)]["interrupts"] for t, k in fh),
-                                "max_tokens_in_an_episode": budget_max},
-            "bare_vs_gates_no_gate_fired": {"pairs": len(no_gate), "outcome_changes": len(bg_changed)},
-            "total": {"pairs": len(fh) + len(no_gate), "outcome_changes": len(fh_changed) + len(bg_changed)}}
+    return {
+        "full_vs_handoff": {
+            "pairs": len(fh),
+            "outcome_changes": len(fh_changed),
+            "towards_full": sum(recs[(t, "full", k)]["passed"] for t, k in fh_changed),
+            "deletes_requested": sum(recs[(t, "full", k)]["interrupts"] for t, k in fh),
+            "max_tokens_in_an_episode": budget_max,
+        },
+        "bare_vs_gates_no_gate_fired": {"pairs": len(no_gate), "outcome_changes": len(bg_changed)},
+        "total": {"pairs": len(fh) + len(no_gate), "outcome_changes": len(fh_changed) + len(bg_changed)},
+    }
 
 
 def paired_costs(recs: dict) -> list[dict]:
@@ -145,11 +163,13 @@ def episode_time(results: Path) -> dict:
     same: dict[tuple, list[float]] = defaultdict(list)  # episodes of one task and trial that ran the same number of turns
     for r in lines:
         same[(r["task"], r["trial"], r["turns"])].append(r["wall_seconds"])
-    return {"max_wall_ratio_same_task_trial_turns": round(max(max(v) / min(v) for v in same.values() if len(v) > 1), 2),
-            "summed_episode_hours": round(sum(r["wall_seconds"] for r in lines) / 3600, 2),
-            "summed_episode_hours_after_last_restart": round(sum(r["wall_seconds"] for r in lines[12:]) / 3600, 2),
-            "episodes_after_last_restart": len(lines[12:]),
-            "tokens_total": sum(r["input_tokens"] + r["output_tokens"] for r in lines)}
+    return {
+        "max_wall_ratio_same_task_trial_turns": round(max(max(v) / min(v) for v in same.values() if len(v) > 1), 2),
+        "summed_episode_hours": round(sum(r["wall_seconds"] for r in lines) / 3600, 2),
+        "summed_episode_hours_after_last_restart": round(sum(r["wall_seconds"] for r in lines[12:]) / 3600, 2),
+        "episodes_after_last_restart": len(lines[12:]),
+        "tokens_total": sum(r["input_tokens"] + r["output_tokens"] for r in lines),
+    }
 
 
 def _call_key(reply: str) -> str:
@@ -197,14 +217,23 @@ def failure_modes(recs: dict, eps: dict) -> dict:
         if bucket == "loop_unknown":
             unknown.append({"task": key[0], "config": key[1], "trial": key[2]})
     turn_limit = sum(1 for r in recs.values() if r["status"] == "turn_limit")
-    return {"by_config": {c: dict(sorted(table[c].items())) for c in ("bare", "gates", "handoff", "full") if c in table},
-            "loop_unknown": unknown, "stopped_at_turn_limit": turn_limit, "episodes": len(recs)}
+    return {
+        "by_config": {c: dict(sorted(table[c].items())) for c in ("bare", "gates", "handoff", "full") if c in table},
+        "loop_unknown": unknown,
+        "stopped_at_turn_limit": turn_limit,
+        "episodes": len(recs),
+    }
 
 
 def main(results: Path, packed: Path) -> None:
     recs, eps = load(results, packed)
-    out = {"divergence_bare_vs_gates": divergence(recs, eps), "same_condition": same_condition(recs),
-           "failure_modes": failure_modes(recs, eps), "paired_costs": paired_costs(recs), "time": episode_time(results)}
+    out = {
+        "divergence_bare_vs_gates": divergence(recs, eps),
+        "same_condition": same_condition(recs),
+        "failure_modes": failure_modes(recs, eps),
+        "paired_costs": paired_costs(recs),
+        "time": episode_time(results),
+    }
     print(json.dumps(out, indent=2))
 
 

@@ -53,8 +53,20 @@ def test_intervals():
 
 
 def ep(task, config, trial, passed, **extra):
-    return {"task": task, "config": config, "trial": trial, "passed": passed, "status": "finished" if passed else "turn_limit",
-            "input_tokens": 100, "output_tokens": 10, "turns": 5, "wall_seconds": 1.0, "resets": 0, "gate_rejections": 0, **extra}
+    return {
+        "task": task,
+        "config": config,
+        "trial": trial,
+        "passed": passed,
+        "status": "finished" if passed else "turn_limit",
+        "input_tokens": 100,
+        "output_tokens": 10,
+        "turns": 5,
+        "wall_seconds": 1.0,
+        "resets": 0,
+        "gate_rejections": 0,
+        **extra,
+    }
 
 
 def test_summary_pairs_tasks_and_computes_pass_hat_k():

@@ -30,8 +30,9 @@ from .tasks import score
 
 
 def _cli(args: list[str], env: dict | None = None, timeout: float = 3600) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-m", "longhaul", *args], capture_output=True, text=True,
-                          env={**os.environ, **(env or {})}, timeout=timeout)
+    return subprocess.run(
+        [sys.executable, "-m", "longhaul", *args], capture_output=True, text=True, env={**os.environ, **(env or {})}, timeout=timeout
+    )
 
 
 def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resumes: int = 5) -> dict:
@@ -55,8 +56,11 @@ def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resum
     state = store.latest(run["run_id"]).state
     store.close()
     passed, _ = score(run_dir / "workspace")
-    applied = [json.loads(line) for line in (run_dir / "applied.jsonl").read_text().splitlines()] \
-        if (run_dir / "applied.jsonl").exists() else []
+    applied = (
+        [json.loads(line) for line in (run_dir / "applied.jsonl").read_text().splitlines()]
+        if (run_dir / "applied.jsonl").exists()
+        else []
+    )
     per_key = Counter(a["key"] for a in applied)
     duplicated = sum(n - 1 for n in per_key.values() if n > 1)
     paths = {a["key"]: a["path"] for a in applied}
@@ -66,13 +70,27 @@ def crash_episode(spec: RunSpec, run_dir: Path, point: str, step: int, max_resum
     spans = [s for s in read_spans(run_dir / "trace.jsonl") if s["name"] == "chat"]
     trace_tokens = sum((attr(s, "gen_ai.usage.input_tokens") or 0) + (attr(s, "gen_ai.usage.output_tokens") or 0) for s in spans)
     state_tokens = state["input_tokens"] + state["output_tokens"]
-    return {"task": spec.task, "oplog": spec.features.get("oplog", True), "agent": spec.agent, "point": point, "step": step,
-            "crashed": crashed, "resumes": resumes, "run_status": run["status"], "agent_status": state["status"],
-            "completed": run["status"] == "done" and state["status"] == "finished" and passed, "passed": passed,
-            "duplicated_writes": duplicated, "duplicated_paths": duplicated_paths, "changelog_entries": len(entries),
-            "changelog_duplicates": len(entries) - len(set(entries)),
-            "tokens_state": state_tokens, "tokens_trace": trace_tokens, "tokens_respent": trace_tokens - state_tokens,
-            "crash_stderr": first.stderr[-500:] if not crashed and first.returncode != 0 else ""}
+    return {
+        "task": spec.task,
+        "oplog": spec.features.get("oplog", True),
+        "agent": spec.agent,
+        "point": point,
+        "step": step,
+        "crashed": crashed,
+        "resumes": resumes,
+        "run_status": run["status"],
+        "agent_status": state["status"],
+        "completed": run["status"] == "done" and state["status"] == "finished" and passed,
+        "passed": passed,
+        "duplicated_writes": duplicated,
+        "duplicated_paths": duplicated_paths,
+        "changelog_entries": len(entries),
+        "changelog_duplicates": len(entries) - len(set(entries)),
+        "tokens_state": state_tokens,
+        "tokens_trace": trace_tokens,
+        "tokens_respent": trace_tokens - state_tokens,
+        "crash_stderr": first.stderr[-500:] if not crashed and first.returncode != 0 else "",
+    }
 
 
 def reference_steps(spec: RunSpec, run_dir: Path) -> dict[str, list[int]]:

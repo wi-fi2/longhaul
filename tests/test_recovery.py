@@ -17,8 +17,13 @@ TASK = "0-004"  # two bugs, so the sweep stays fast
 
 
 def spec(oplog: bool = True) -> RunSpec:
-    return RunSpec(task=TASK, config="full", features={"oplog": oplog, "interrupts": False}, script={"changelog": True},
-                   settings={"max_turns": 40})
+    return RunSpec(
+        task=TASK,
+        config="full",
+        features={"oplog": oplog, "interrupts": False},
+        script={"changelog": True},
+        settings={"max_turns": 40},
+    )
 
 
 def files(root: Path) -> dict[str, str]:
@@ -83,6 +88,7 @@ def test_a_real_kill_9_between_a_committed_append_and_its_checkpoint(reference, 
     seen, want, _ = reference
     from longhaul.bench.tasks import task_from_id
     from longhaul.policies import solve_steps
+
     steps = solve_steps(task_from_id(TASK), changelog=True)
     append_turn = next(i for i, (tool, _) in enumerate(steps) if tool == "append_file")
     act_step = 2 * append_turn + 2  # think and act alternate; no resets happen in this short run
@@ -127,8 +133,23 @@ def test_sigkill_at_a_random_moment_on_a_timer(reference, tmp_path):
     rng, killed = random.Random(0), 0
     for i in range(8):
         run_dir = tmp_path / f"kill{i}"
-        proc = subprocess.Popen([sys.executable, "-m", "longhaul", "run", "--dir", str(run_dir), "--spec", str(spec_path),
-                                 "--run-id", "r", "--auto-approve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "longhaul",
+                "run",
+                "--dir",
+                str(run_dir),
+                "--spec",
+                str(spec_path),
+                "--run-id",
+                "r",
+                "--auto-approve",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         time.sleep(rng.uniform(0, duration))
         if proc.poll() is None:
             os.kill(proc.pid, signal.SIGKILL)
@@ -154,8 +175,19 @@ def test_rerunning_the_crash_command_into_the_same_directories(tmp_path):
     from longhaul.bench.runner import read_results
     from longhaul.cli import main
 
-    args = ["crash", "--tasks", "1", "--crashes", "1", "--modes", "oplog", "--out", str(tmp_path / "c.jsonl"),
-            "--runs-dir", str(tmp_path / "runs")]
+    args = [
+        "crash",
+        "--tasks",
+        "1",
+        "--crashes",
+        "1",
+        "--modes",
+        "oplog",
+        "--out",
+        str(tmp_path / "c.jsonl"),
+        "--runs-dir",
+        str(tmp_path / "runs"),
+    ]
     assert main(args) == 0
     assert main(args) == 0  # finished episodes are skipped and the reference run is reused
     assert len(read_results(tmp_path / "c.jsonl")) == 1

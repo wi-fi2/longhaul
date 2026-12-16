@@ -53,8 +53,9 @@ class OpLog:
         if recorded != args:
             raise OpLogConflict(f"operation {op_id} was recorded with other arguments: {recorded!r} != {args!r}")
 
-    def memo(self, op_id: str, kind: str, args: Any, fn: Callable[[], Any], *, step: int,
-             crash_point: str | None = None) -> tuple[Any, bool]:
+    def memo(
+        self, op_id: str, kind: str, args: Any, fn: Callable[[], Any], *, step: int, crash_point: str | None = None
+    ) -> tuple[Any, bool]:
         """Run a call without side effects once; return (result, replayed).
 
         Crash points fire at the same moments with the log switched off, so the two modes can be compared.
@@ -79,8 +80,9 @@ class OpLog:
             crashpoint("after_receipt", step)
         return result, False
 
-    def effect(self, op_id: str, kind: str, args: Any, prepare: Callable[[], Any],
-               apply: Callable[[Any, str], str], *, step: int) -> tuple[dict, bool]:
+    def effect(
+        self, op_id: str, kind: str, args: Any, prepare: Callable[[], Any], apply: Callable[[Any, str], str], *, step: int
+    ) -> tuple[dict, bool]:
         """Run a side effect at most once in effect; return ({"ok", "output"}, replayed).
 
         `prepare()` computes the plan from the current world and may raise EffectFailed (nothing is

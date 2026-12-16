@@ -33,16 +33,19 @@ class ToolSpec:
     destructive: bool = False
 
 
-SPECS = {spec.name: spec for spec in [
-    ToolSpec("list_files", (), "list the files in the repository"),
-    ToolSpec("read_file", ("path",), "show a file with line numbers"),
-    ToolSpec("run_tests", (), "run pytest on tests/ and show the failures"),
-    ToolSpec("replace_in_file", ("path", "old", "new"), "replace one exact occurrence of the text `old` with `new`", writes=True),
-    ToolSpec("write_file", ("path", "content"), "replace the whole content of a file", writes=True),
-    ToolSpec("append_file", ("path", "text"), "add text to the end of a file", writes=True),
-    ToolSpec("delete_file", ("path",), "delete a file (needs approval)", writes=True, destructive=True),
-    ToolSpec("finish", ("summary",), "stop; call this once the tests pass"),
-]}
+SPECS = {
+    spec.name: spec
+    for spec in [
+        ToolSpec("list_files", (), "list the files in the repository"),
+        ToolSpec("read_file", ("path",), "show a file with line numbers"),
+        ToolSpec("run_tests", (), "run pytest on tests/ and show the failures"),
+        ToolSpec("replace_in_file", ("path", "old", "new"), "replace one exact occurrence of the text `old` with `new`", writes=True),
+        ToolSpec("write_file", ("path", "content"), "replace the whole content of a file", writes=True),
+        ToolSpec("append_file", ("path", "text"), "add text to the end of a file", writes=True),
+        ToolSpec("delete_file", ("path",), "delete a file (needs approval)", writes=True, destructive=True),
+        ToolSpec("finish", ("summary",), "stop; call this once the tests pass"),
+    ]
+}
 
 
 @dataclass
@@ -63,7 +66,7 @@ def replace_ignoring_indent(text: str, old: str, new: str) -> str | None:
         return None
     lines = text.splitlines(keepends=True)
     key = [line.strip() for line in old_lines]
-    starts = [i for i in range(len(lines)) if [x.strip() for x in lines[i:i + len(key)]] == key]
+    starts = [i for i in range(len(lines)) if [x.strip() for x in lines[i : i + len(key)]] == key]
     if len(starts) != 1:
         return None
     start = starts[0]
@@ -103,8 +106,9 @@ class Workspace:
     object addresses (docs/study.md, "Noise").
     """
 
-    def __init__(self, root: str | Path, test_timeout: float = 120, applied_log: str | Path | None = None,
-                 normalize_output: bool = True):
+    def __init__(
+        self, root: str | Path, test_timeout: float = 120, applied_log: str | Path | None = None, normalize_output: bool = True
+    ):
         self.root = Path(root).resolve()
         self.test_timeout = test_timeout
         self.applied_log = Path(applied_log) if applied_log else None
@@ -122,8 +126,11 @@ class Workspace:
 
     # read-only tools --------------------------------------------------------------------------
     def list_files(self) -> str:
-        files = sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*")
-                       if p.is_file() and "__pycache__" not in p.parts and not p.name.startswith("."))
+        files = sorted(
+            str(p.relative_to(self.root))
+            for p in self.root.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts and not p.name.startswith(".")
+        )
         return "\n".join(files)
 
     def read_file(self, path: str) -> str:

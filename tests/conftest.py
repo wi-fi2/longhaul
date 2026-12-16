@@ -25,6 +25,7 @@ class Harness:
 
     def __init__(self, root: Path, task_id: str, steps, config: str = "full", settings: Settings | None = None, **features):
         import dataclasses
+
         self.root, self.task = root, task_id
         self.workspace = Workspace(materialize(task_from_id(task_id), root / "workspace"), applied_log=root / "applied.jsonl")
         self.features = dataclasses.replace(CONFIGS[config], **features)
@@ -34,8 +35,9 @@ class Harness:
 
     def open(self):
         store = Store(self.root / "longhaul.db") if self.features.durable else Store()
-        return build(self.features, self.settings, ScriptedPolicy(self.steps), self.workspace, store,
-                     tracer=Tracer(self.root / "trace.jsonl"))
+        return build(
+            self.features, self.settings, ScriptedPolicy(self.steps), self.workspace, store, tracer=Tracer(self.root / "trace.jsonl")
+        )
 
     def start(self):
         return self.runner.start(initial_state(task_from_id(self.task).issue()), run_id="r")

@@ -44,10 +44,16 @@ class Span:
         self.attrs[key] = value
 
     def to_json(self, end: int) -> dict:
-        span = {"traceId": self.trace_id, "spanId": self.span_id, "name": self.name, "kind": 1,
-                "startTimeUnixNano": str(self.start), "endTimeUnixNano": str(end),
-                "attributes": [_attr(k, v) for k, v in self.attrs.items() if v is not None],
-                "status": {"code": 2, "message": self.error} if self.error else {"code": 1}}
+        span = {
+            "traceId": self.trace_id,
+            "spanId": self.span_id,
+            "name": self.name,
+            "kind": 1,
+            "startTimeUnixNano": str(self.start),
+            "endTimeUnixNano": str(end),
+            "attributes": [_attr(k, v) for k, v in self.attrs.items() if v is not None],
+            "status": {"code": 2, "message": self.error} if self.error else {"code": 1},
+        }
         if self.parent:
             span["parentSpanId"] = self.parent
         return span
@@ -104,12 +110,18 @@ def read_spans(path: str | Path) -> list[dict]:
 def attr(span: dict, key: str) -> Any:
     for item in span.get("attributes", []):
         if item["key"] == key:
-            (kind, value), = item["value"].items()
+            ((kind, value),) = item["value"].items()
             return int(value) if kind == "intValue" else value
     return None
 
 
 def to_otlp(spans: list[dict], service: str = "longhaul") -> dict:
     """An OTLP/JSON ExportTraceServiceRequest holding the spans."""
-    return {"resourceSpans": [{"resource": {"attributes": [_attr("service.name", service)]},
-                               "scopeSpans": [{"scope": {"name": "longhaul"}, "spans": spans}]}]}
+    return {
+        "resourceSpans": [
+            {
+                "resource": {"attributes": [_attr("service.name", service)]},
+                "scopeSpans": [{"scope": {"name": "longhaul"}, "spans": spans}],
+            }
+        ]
+    }

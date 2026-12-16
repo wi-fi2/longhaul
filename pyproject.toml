@@ -36,6 +36,10 @@ line-length = 135
 target-version = "py310"
 src = ["src", "tests"]
 
+[tool.ruff.format]
+# The task package is benchmark data: bugs are exact snippets of it, so it keeps its original layout.
+exclude = ["src/longhaul/bench/library/**"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E731", "B905"]

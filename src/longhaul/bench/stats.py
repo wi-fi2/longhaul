@@ -45,7 +45,6 @@ def sign_test(worse: int, better: int) -> float:
     return min(1.0, 2 * tail)
 
 
-
 def min_tasks_for_significance(n_tasks: int, alpha: float = 0.05) -> int | None:
     """The fewest tasks that must all move one way for a two-sided sign test to reach p < alpha (None: never)."""
     return next((m for m in range(1, n_tasks + 1) if sign_test(0, m) < alpha), None)

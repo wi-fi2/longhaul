@@ -32,9 +32,11 @@ class Task:
 
     def issue(self) -> str:
         lines = "\n".join(f"- {bug.symptom}" for bug in self.bug_objs)
-        return (f"Users report these problems with the `shop` package:\n{lines}\n\n"
-                "Fix the bugs in shop/ so that the tests in tests/ pass. Hidden tests will check the same "
-                "behaviour more thoroughly, so fix the cause rather than the test case. Do not edit tests/.")
+        return (
+            f"Users report these problems with the `shop` package:\n{lines}\n\n"
+            "Fix the bugs in shop/ so that the tests in tests/ pass. Hidden tests will check the same "
+            "behaviour more thoroughly, so fix the cause rather than the test case. Do not edit tests/."
+        )
 
     def files(self) -> dict[str, str]:
         """The workspace the agent starts from."""
@@ -90,8 +92,13 @@ def score(workspace: Path, timeout: float = 120) -> tuple[bool, str]:
         for path in [*LIBRARY.glob("tests/*.py"), *LIBRARY.glob("hidden/*.py")]:
             shutil.copy(path, root / "tests" / path.name)
         try:
-            proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"],
-                                  cwd=root, capture_output=True, text=True, timeout=timeout)
+            proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
         except subprocess.TimeoutExpired:
             return False, "hidden tests timed out"
         tail = proc.stdout.strip().splitlines()[-1:] or [proc.stderr.strip()[-200:]]

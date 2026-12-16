@@ -22,12 +22,12 @@ from .tools import SPECS, ToolError, Workspace
 
 @dataclass(frozen=True)
 class Features:
-    gates: bool = False       # syntax gate on edits, test gate on finish
-    handoff: bool = False     # context reset with a structured note (otherwise: drop the oldest turns)
-    budget: bool = False      # token and wall-clock budgets in durable state
+    gates: bool = False  # syntax gate on edits, test gate on finish
+    handoff: bool = False  # context reset with a structured note (otherwise: drop the oldest turns)
+    budget: bool = False  # token and wall-clock budgets in durable state
     interrupts: bool = False  # destructive tools wait for a human
-    oplog: bool = False       # intent/receipt log for side effects, memoised model calls
-    durable: bool = False     # checkpoints in a SQLite file (otherwise in memory)
+    oplog: bool = False  # intent/receipt log for side effects, memoised model calls
+    durable: bool = False  # checkpoints in a SQLite file (otherwise in memory)
 
 
 CONFIGS = {
@@ -40,8 +40,8 @@ CONFIGS = {
 
 @dataclass(frozen=True)
 class Settings:
-    context_tokens: int = 4000   # the window every configuration works within
-    max_turns: int = 16          # model calls per run, in every configuration
+    context_tokens: int = 4000  # the window every configuration works within
+    max_turns: int = 16  # model calls per run, in every configuration
     observation_chars: int = 2500
     seed: int = 0
     normalize_test_output: bool = True  # strip pytest timings and object addresses; False reproduces the study's observations
@@ -63,8 +63,8 @@ class AgentState:
     done: list = field(default_factory=list)
     failing_tests: list = field(default_factory=list)
     last_plan: str = ""
-    resets: int = 0          # context resets (handoff) or truncations (otherwise)
-    window_start: int = 2     # first message kept by the truncating baseline (0 and 1 are system and task)
+    resets: int = 0  # context resets (handoff) or truncations (otherwise)
+    window_start: int = 2  # first message kept by the truncating baseline (0 and 1 are system and task)
     gate_rejections: int = 0
     parse_errors: int = 0
     interrupts: int = 0
@@ -132,10 +132,12 @@ def parse_action(text: str) -> dict:
 
 def render_call(tool: str, args: dict, plan: str = "") -> str:
     """The reply format, written out; the scripted policy speaks it too."""
+
     def block(name: str, value: str) -> str:
         return f"<{name}>{value}</{name}>" if "\n" not in value else f"<{name}>\n{value}\n</{name}>"
+
     body = "\n".join(block(k, v) for k, v in args.items())
-    return f"{plan}\n\n<tool name=\"{tool}\">\n{body}\n</tool>".strip()
+    return f'{plan}\n\n<tool name="{tool}">\n{body}\n</tool>'.strip()
 
 
 def _window(messages: list[dict], start: int, limit: int) -> int:
@@ -155,13 +157,18 @@ def _window(messages: list[dict], start: int, limit: int) -> int:
 
 def _describe_edit(tool: str, args: dict) -> str:
     """One line for the handoff note's list of what was done."""
+
     def first(text: str) -> str:
         line = next((x.strip() for x in text.splitlines() if x.strip()), "")
         return line[:60] + ("..." if len(line) > 60 else "")
+
     if tool == "replace_in_file":
         return f"edited {args['path']}: `{first(args['old'])}` -> `{first(args['new'])}`"
-    return {"write_file": f"rewrote {args['path']}", "append_file": f"appended to {args['path']}",
-            "delete_file": f"deleted {args['path']}"}[tool]
+    return {
+        "write_file": f"rewrote {args['path']}",
+        "append_file": f"appended to {args['path']}",
+        "delete_file": f"deleted {args['path']}",
+    }[tool]
 
 
 class GateRejected(ToolError):
@@ -196,12 +203,19 @@ def build(features: Features, settings: Settings, policy: Policy, workspace: Wor
 
         done, replayed = oplog.memo(f"s{ctx.step}:llm", "llm", {"turn": state.turns}, call, step=ctx.step, crash_point="after_llm")
         action = parse_action(done["text"])
-        return {"messages": [*state.messages, {"role": "assistant", "content": done["text"]}], "action": action,
-                "turns": state.turns + 1, "input_tokens": state.input_tokens + done["input_tokens"],
-                "output_tokens": state.output_tokens + done["output_tokens"], "last_plan": action["plan"] or state.last_plan,
-                "parse_errors": state.parse_errors + ("error" in action), "replayed_ops": state.replayed_ops + replayed,
-                "window_start": window_start, "resets": state.resets + (window_start != state.window_start),
-                "seconds": state.seconds + time.monotonic() - t0}
+        return {
+            "messages": [*state.messages, {"role": "assistant", "content": done["text"]}],
+            "action": action,
+            "turns": state.turns + 1,
+            "input_tokens": state.input_tokens + done["input_tokens"],
+            "output_tokens": state.output_tokens + done["output_tokens"],
+            "last_plan": action["plan"] or state.last_plan,
+            "parse_errors": state.parse_errors + ("error" in action),
+            "replayed_ops": state.replayed_ops + replayed,
+            "window_start": window_start,
+            "resets": state.resets + (window_start != state.window_start),
+            "seconds": state.seconds + time.monotonic() - t0,
+        }
 
     def act(state: AgentState, ctx: Context) -> dict:
         t0 = time.monotonic()
@@ -238,12 +252,17 @@ def build(features: Features, settings: Settings, policy: Policy, workspace: Wor
                 run = _tests(oplog, ctx, "gate")
                 if run["ok"]:
                     return "Finished: the tests pass.", {**upd, "status": "finished", "summary": args["summary"]}
-                return (f"finish was rejected: the tests still fail.\n{run['summary']}",
-                        {**upd, "gate_rejections": state.gate_rejections + 1, "failing_tests": run["failing"]})
+                return (
+                    f"finish was rejected: the tests still fail.\n{run['summary']}",
+                    {**upd, "gate_rejections": state.gate_rejections + 1, "failing_tests": run["failing"]},
+                )
             if tool == "run_tests":
                 run = _tests(oplog, ctx, "tests")
-                return run["summary"], {**upd, "failing_tests": run["failing"],
-                                        "done": [*state.done, f"ran the tests: {len(run['failing'])} failing"]}
+                return run["summary"], {
+                    **upd,
+                    "failing_tests": run["failing"],
+                    "done": [*state.done, f"ran the tests: {len(run['failing'])} failing"],
+                }
             if tool in ("list_files", "read_file"):
                 fn = workspace.list_files if tool == "list_files" else lambda: workspace.read_file(args["path"])
                 out, _ = oplog.memo(f"s{ctx.step}:{tool}", tool, args, fn, step=ctx.step)
@@ -270,8 +289,14 @@ def build(features: Features, settings: Settings, policy: Policy, workspace: Wor
         if features.oplog:
             result, replayed = oplog.effect(f"s{ctx.step}:{tool}", tool, args, gated_plan, workspace.apply_plan, step=ctx.step)
         else:
-            result, replayed = oplog.effect(f"s{ctx.step}:{tool}", tool, args, lambda: (gated_plan(), args)[1],
-                                            lambda a, key: workspace.apply_direct(tool, a, key), step=ctx.step)
+            result, replayed = oplog.effect(
+                f"s{ctx.step}:{tool}",
+                tool,
+                args,
+                lambda: (gated_plan(), args)[1],
+                lambda a, key: workspace.apply_direct(tool, a, key),
+                step=ctx.step,
+            )
         upd["replayed_ops"] = state.replayed_ops + replayed
         if not result["ok"]:
             return f"Error: {result['output']}", upd

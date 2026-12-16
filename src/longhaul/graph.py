@@ -101,8 +101,14 @@ class Graph(Generic[S]):
         self.entry = name
         return self
 
-    def compile(self, store: Store | None = None, *, max_steps: int = 200, max_visits: int | None = None,
-                tracer: Tracer | NullTracer | None = None) -> Runner[S]:
+    def compile(
+        self,
+        store: Store | None = None,
+        *,
+        max_steps: int = 200,
+        max_visits: int | None = None,
+        tracer: Tracer | NullTracer | None = None,
+    ) -> Runner[S]:
         if self.entry not in self.nodes:
             raise GraphError("entry node is not set or does not exist")
         for name in self.nodes:
@@ -141,8 +147,10 @@ class Runner(Generic[S]):
         state, step, nxt, visits = self.graph.state_type(**cp.state), cp.step, cp.next, dict(cp.visits)
         resume = run["resume"]["value"] if run["resume"] else _MISSING
         while nxt != END:
-            for status, hit in (("step_limit", step >= self.max_steps),
-                                ("cycle_limit", self.max_visits is not None and visits.get(nxt, 0) >= self.max_visits)):
+            for status, hit in (
+                ("step_limit", step >= self.max_steps),
+                ("cycle_limit", self.max_visits is not None and visits.get(nxt, 0) >= self.max_visits),
+            ):
                 if hit:
                     self.store.set_status(run_id, status)
                     return Result(run_id, status, state, step)
@@ -160,8 +168,9 @@ class Runner(Generic[S]):
             node, nxt = nxt, self.graph.routers[nxt](state)
             if nxt not in self.graph.targets[node]:
                 raise GraphError(f"node {node!r} routed to {nxt!r}, which is not one of its declared targets")
-            self.store.save(Checkpoint(run_id, step, node, nxt, dataclasses.asdict(state), visits),
-                            status="done" if nxt == END else "running")
+            self.store.save(
+                Checkpoint(run_id, step, node, nxt, dataclasses.asdict(state), visits), status="done" if nxt == END else "running"
+            )
             crashpoint("after_checkpoint", step)
         return Result(run_id, "done", state, step)
 

@@ -18,17 +18,25 @@ def summarize(records: list[dict], k: int | None = None, configs: list[str] | No
     trial count. Only tasks with at least k trials in every configuration are compared.
     """
     ok = [r for r in records if "error" not in r]
-    configs = configs or [c for c in LADDER if any(r["config"] == c for r in ok)] + \
-        sorted({r["config"] for r in ok} - set(LADDER))
+    configs = configs or [c for c in LADDER if any(r["config"] == c for r in ok)] + sorted({r["config"] for r in ok} - set(LADDER))
     trials: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for r in ok:
         trials[r["config"]][r["task"]].append(r)
     if k is None:
         k = min((len(v) for c in configs for v in trials[c].values()), default=0)
-    tasks = sorted(t for t in set.intersection(*(set(trials[c]) for c in configs)) if all(len(trials[c][t]) >= k for c in configs)) \
-        if configs and k else []
-    out = {"k": k, "tasks": len(tasks), "episodes": sum(len(trials[c][t]) for c in configs for t in tasks),
-           "errors": len(records) - len(ok), "configs": {}, "paired": []}
+    tasks = (
+        sorted(t for t in set.intersection(*(set(trials[c]) for c in configs)) if all(len(trials[c][t]) >= k for c in configs))
+        if configs and k
+        else []
+    )
+    out = {
+        "k": k,
+        "tasks": len(tasks),
+        "episodes": sum(len(trials[c][t]) for c in configs for t in tasks),
+        "errors": len(records) - len(ok),
+        "configs": {},
+        "paired": [],
+    }
     per_task: dict[str, dict[str, tuple[float, float]]] = {}
     for c in configs:
         eps = [e for t in tasks for e in trials[c][t]]
@@ -65,10 +73,20 @@ def summarize(records: list[dict], k: int | None = None, configs: list[str] | No
         # moved (McNemar's test when every task is 0 or 1).
         up1, down1 = sum(1 for x in d1 if x > 0), sum(1 for x in d1 if x < 0)
         upk, downk = sum(1 for x in dk if x > 0), sum(1 for x in dk if x < 0)
-        out["paired"].append({"config": c, "baseline": base, "d_pass@1": bootstrap_ci(d1),
-                              "d_pass@1_tasks_up": up1, "d_pass@1_tasks_down": down1, "d_pass@1_sign_p": sign_test(down1, up1),
-                              "d_pass^k": mean(dk) if dk else 0.0,
-                              "tasks_better": upk, "tasks_worse": downk, "mcnemar_p": sign_test(downk, upk)})
+        out["paired"].append(
+            {
+                "config": c,
+                "baseline": base,
+                "d_pass@1": bootstrap_ci(d1),
+                "d_pass@1_tasks_up": up1,
+                "d_pass@1_tasks_down": down1,
+                "d_pass@1_sign_p": sign_test(down1, up1),
+                "d_pass^k": mean(dk) if dk else 0.0,
+                "tasks_better": upk,
+                "tasks_worse": downk,
+                "mcnemar_p": sign_test(downk, upk),
+            }
+        )
     out["min_detectable_tasks"] = min_tasks_for_significance(len(tasks))
     return out
 
@@ -87,27 +105,40 @@ def _ci(triple: tuple[float, float, float], pct: bool = True) -> str:
 
 def render(summary: dict) -> str:
     k = summary["k"]
-    lines = [f"{summary['tasks']} tasks x k={k} trials, {summary['episodes']} episodes ({summary['errors']} errored and excluded)", "",
-             f"| config | pass^{k} [95% CI] | pass@1 [95% CI] | finished | finished but failed | tokens/episode | turns | resets | "
-             "gate rejections | wall s |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+    lines = [
+        f"{summary['tasks']} tasks x k={k} trials, {summary['episodes']} episodes ({summary['errors']} errored and excluded)",
+        "",
+        f"| config | pass^{k} [95% CI] | pass@1 [95% CI] | finished | finished but failed | tokens/episode | turns | resets | "
+        "gate rejections | wall s |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for c, s in summary["configs"].items():
-        lines.append(f"| {c} | {_ci(s['pass^k'])} | {_ci(s['pass@1'])} | {s['finished']}/{s['episodes']} | "
-                     f"{s['finished_but_failed']} | "
-                     f"{s['tokens_mean']:,.0f} | {s['turns_mean']:.1f} | {s['resets_mean']:.2f} | {s['gate_rejections_mean']:.2f} | "
-                     f"{s['wall_seconds_mean']:.0f} |")
-    lines += ["", f"Paired differences across tasks: pass@1 with a bootstrap 95% CI and an exact sign test on the tasks whose "
-              f"pass rate moved; pass^{k} as the mean difference with an exact sign test (McNemar) on the tasks that flipped:", "",
-              f"| comparison | Δ pass@1 | pass@1 tasks up / down | sign test p | Δ pass^{k} | pass^{k} tasks up / down | McNemar p |",
-              "|---|---|---|---|---|---|---|"]
+        lines.append(
+            f"| {c} | {_ci(s['pass^k'])} | {_ci(s['pass@1'])} | {s['finished']}/{s['episodes']} | "
+            f"{s['finished_but_failed']} | "
+            f"{s['tokens_mean']:,.0f} | {s['turns_mean']:.1f} | {s['resets_mean']:.2f} | {s['gate_rejections_mean']:.2f} | "
+            f"{s['wall_seconds_mean']:.0f} |"
+        )
+    lines += [
+        "",
+        f"Paired differences across tasks: pass@1 with a bootstrap 95% CI and an exact sign test on the tasks whose "
+        f"pass rate moved; pass^{k} as the mean difference with an exact sign test (McNemar) on the tasks that flipped:",
+        "",
+        f"| comparison | Δ pass@1 | pass@1 tasks up / down | sign test p | Δ pass^{k} | pass^{k} tasks up / down | McNemar p |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for p in summary["paired"]:
-        lines.append(f"| {p['config']} vs {p['baseline']} | {_ci(p['d_pass@1'])} | "
-                     f"{p['d_pass@1_tasks_up']} / {p['d_pass@1_tasks_down']} | {p['d_pass@1_sign_p']:.3f} | "
-                     f"{p['d_pass^k'] * 100:+.1f} | {p['tasks_better']} / {p['tasks_worse']} | {p['mcnemar_p']:.3f} |")
+        lines.append(
+            f"| {p['config']} vs {p['baseline']} | {_ci(p['d_pass@1'])} | "
+            f"{p['d_pass@1_tasks_up']} / {p['d_pass@1_tasks_down']} | {p['d_pass@1_sign_p']:.3f} | "
+            f"{p['d_pass^k'] * 100:+.1f} | {p['tasks_better']} / {p['tasks_worse']} | {p['mcnemar_p']:.3f} |"
+        )
     m = summary.get("min_detectable_tasks")
     if m:
-        lines += ["", f"With {summary['tasks']} tasks a sign test reaches p < 0.05 only if at least {m} tasks move, all in the same "
-                  "direction."]
+        lines += [
+            "",
+            f"With {summary['tasks']} tasks a sign test reaches p < 0.05 only if at least {m} tasks move, all in the same direction.",
+        ]
     lines += ["", f"pass^j for j = 1..{k}:", ""]
     for c, s in summary["configs"].items():
         lines.append(f"- {c}: " + ", ".join(f"{v:.3f}" for v in s["pass^j"]))

@@ -25,10 +25,12 @@ def physical_writes(ws: Workspace) -> list[str]:
 def append(oplog: OpLog, ws: Workspace, step: int = 1):
     args = {"path": "log.txt", "text": "entry\n"}
     if oplog.enabled:
-        return oplog.effect(f"s{step}:append", "append_file", args, lambda: ws.plan_write("append_file", args),
-                            ws.apply_plan, step=step)
-    return oplog.effect(f"s{step}:append", "append_file", args, lambda: args,
-                        lambda a, key: ws.apply_direct("append_file", a, key), step=step)
+        return oplog.effect(
+            f"s{step}:append", "append_file", args, lambda: ws.plan_write("append_file", args), ws.apply_plan, step=step
+        )
+    return oplog.effect(
+        f"s{step}:append", "append_file", args, lambda: args, lambda a, key: ws.apply_direct("append_file", a, key), step=step
+    )
 
 
 def test_a_receipt_means_the_effect_is_not_repeated(ws):

@@ -1,5 +1,7 @@
 # longhaul
 
+Live site: [wi-fi2.github.io/longhaul](https://wi-fi2.github.io/longhaul/)
+
 **A small, durable harness for long-running coding agents, and a controlled study of how much the
 harness matters.** The model is held fixed; only the harness changes.
 

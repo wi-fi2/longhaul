@@ -156,5 +156,69 @@
     ],
     "stopped_at_turn_limit": 109,
     "episodes": 144
+  },
+  "paired_costs": [
+    {
+      "config": "gates",
+      "baseline": "bare",
+      "tokens": [
+        -790.33,
+        -2040.75,
+        57.72
+      ],
+      "turns": [
+        -0.31,
+        -0.92,
+        0.0
+      ]
+    },
+    {
+      "config": "handoff",
+      "baseline": "gates",
+      "tokens": [
+        -1558.17,
+        -2948.39,
+        82.19
+      ],
+      "turns": [
+        0.56,
+        -0.06,
+        1.44
+      ]
+    },
+    {
+      "config": "full",
+      "baseline": "handoff",
+      "tokens": [
+        -1915.75,
+        -5188.25,
+        468.28
+      ],
+      "turns": [
+        -1.0,
+        -2.44,
+        0.0
+      ]
+    },
+    {
+      "config": "full",
+      "baseline": "bare",
+      "tokens": [
+        -4264.25,
+        -6756.25,
+        -2322.61
+      ],
+      "turns": [
+        -0.75,
+        -1.81,
+        0.0
+      ]
+    }
+  ],
+  "time": {
+    "summed_episode_hours": 11.39,
+    "summed_episode_hours_after_last_restart": 10.22,
+    "episodes_after_last_restart": 132,
+    "tokens_total": 3874421
   }
 }

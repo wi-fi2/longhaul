@@ -7,7 +7,7 @@ import pytest
 
 from longhaul.bench.bugs import BUGS
 from longhaul.bench.report import render, summarize
-from longhaul.bench.stats import bootstrap_ci, mcnemar_exact, pass_hat_k, wilson_interval
+from longhaul.bench.stats import bootstrap_ci, min_tasks_for_significance, pass_hat_k, sign_test, wilson_interval
 from longhaul.bench.tasks import LIBRARY, Task, generate, materialize, score, task_from_id
 
 
@@ -44,7 +44,9 @@ def test_pass_hat_k_matches_tau_bench():
 def test_intervals():
     lo, hi = wilson_interval(0, 20)
     assert lo == 0 and 0.1 < hi < 0.2
-    assert mcnemar_exact(6, 0) < 0.05 < mcnemar_exact(5, 0)
+    assert sign_test(6, 0) < 0.05 < sign_test(5, 0)
+    assert sign_test(0, 3) == 0.25  # three tasks up, none down
+    assert min_tasks_for_significance(12) == 6 and min_tasks_for_significance(4) is None
     assert bootstrap_ci([1.0, 1.0, 1.0]) == (1.0, 1.0, 1.0)
     m, lo, hi = bootstrap_ci([0, 1] * 20)
     assert m == 0.5 and lo < 0.5 < hi
@@ -68,5 +70,19 @@ def test_summary_pairs_tasks_and_computes_pass_hat_k():
     assert s["configs"]["bare"]["pass^k"][0] == 0.25 and s["configs"]["gates"]["pass^k"][0] == 0.75
     assert s["configs"]["bare"]["pass@1"][0] == pytest.approx(3 / 8)
     pair = s["paired"][0]
-    assert (pair["tasks_better"], pair["tasks_worse"], pair["d_pass^k"][0]) == (2, 0, 0.5)
+    assert (pair["tasks_better"], pair["tasks_worse"], pair["d_pass^k"]) == (2, 0, 0.5)
+    assert (pair["d_pass@1_tasks_up"], pair["d_pass@1_tasks_down"]) == (2, 0)
     assert "pass^2" in render(s)
+
+
+def test_k_below_the_trial_count_uses_every_trial():
+    # 4 trials a task; pass^2 must be C(c,2)/C(4,2) over all four, not the all-pass rate of the first two
+    outcomes = {"t0": [True, True, False, True], "t1": [False, False, True, True], "t2": [True] * 4}
+    records = [ep(t, "bare", i, p) for t, ps in outcomes.items() for i, p in enumerate(ps)]
+    s = summarize(records, k=2, configs=["bare"])
+    assert s["episodes"] == 12
+    want = [3 / 6, 1 / 6, 1.0]
+    assert s["configs"]["bare"]["pass^k"][0] == pytest.approx(sum(want) / 3)
+    assert s["configs"]["bare"]["pass@1"][0] == pytest.approx((3 / 4 + 2 / 4 + 1) / 3)
+    lo, hi = s["configs"]["bare"]["pass^k"][1:]
+    assert lo < hi  # a bootstrap interval: the per-task values are not 0/1, so Wilson does not apply

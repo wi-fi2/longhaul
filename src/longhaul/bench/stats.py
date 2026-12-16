@@ -36,10 +36,16 @@ def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
-def mcnemar_exact(worse: int, better: int) -> float:
-    """Two-sided exact McNemar p-value from the discordant pairs."""
+def sign_test(worse: int, better: int) -> float:
+    """Two-sided exact sign test on the pairs that moved; on 0/1 outcomes it is the exact McNemar test."""
     n = worse + better
     if n == 0:
         return 1.0
     tail = sum(math.comb(n, i) for i in range(min(worse, better) + 1)) / 2**n
     return min(1.0, 2 * tail)
+
+
+
+def min_tasks_for_significance(n_tasks: int, alpha: float = 0.05) -> int | None:
+    """The fewest tasks that must all move one way for a two-sided sign test to reach p < alpha (None: never)."""
+    return next((m for m in range(1, n_tasks + 1) if sign_test(0, m) < alpha), None)

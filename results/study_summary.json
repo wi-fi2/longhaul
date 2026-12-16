@@ -130,11 +130,10 @@
         0.0,
         0.08333333333333333
       ],
-      "d_pass^k": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "d_pass@1_tasks_up": 1,
+      "d_pass@1_tasks_down": 0,
+      "d_pass@1_sign_p": 1.0,
+      "d_pass^k": 0.0,
       "tasks_better": 0,
       "tasks_worse": 0,
       "mcnemar_p": 1.0
@@ -147,11 +146,10 @@
         -0.05555555555555555,
         0.1111111111111111
       ],
-      "d_pass^k": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "d_pass@1_tasks_up": 2,
+      "d_pass@1_tasks_down": 1,
+      "d_pass@1_sign_p": 1.0,
+      "d_pass^k": 0.0,
       "tasks_better": 0,
       "tasks_worse": 0,
       "mcnemar_p": 1.0
@@ -164,11 +162,10 @@
         0.0,
         0.16666666666666666
       ],
-      "d_pass^k": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "d_pass@1_tasks_up": 3,
+      "d_pass@1_tasks_down": 0,
+      "d_pass@1_sign_p": 0.25,
+      "d_pass^k": 0.0,
       "tasks_better": 0,
       "tasks_worse": 0,
       "mcnemar_p": 1.0
@@ -181,11 +178,10 @@
         -0.1111111111111111,
         0.1111111111111111
       ],
-      "d_pass^k": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "d_pass@1_tasks_up": 2,
+      "d_pass@1_tasks_down": 2,
+      "d_pass@1_sign_p": 1.0,
+      "d_pass^k": 0.0,
       "tasks_better": 0,
       "tasks_worse": 0,
       "mcnemar_p": 1.0
@@ -198,14 +194,14 @@
         0.0,
         0.16666666666666666
       ],
-      "d_pass^k": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "d_pass@1_tasks_up": 1,
+      "d_pass@1_tasks_down": 0,
+      "d_pass@1_sign_p": 1.0,
+      "d_pass^k": 0.0,
       "tasks_better": 0,
       "tasks_worse": 0,
       "mcnemar_p": 1.0
     }
-  ]
+  ],
+  "min_detectable_tasks": 6
 }

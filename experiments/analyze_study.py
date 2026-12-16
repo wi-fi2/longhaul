@@ -36,8 +36,10 @@ import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import mean
 
 from longhaul.agent import parse_action
+from longhaul.bench.stats import bootstrap_ci
 
 _TIME = re.compile(r"in \d+\.\d+s")
 _ADDR = re.compile(r"0x[0-9a-f]+")
@@ -118,6 +120,34 @@ def same_condition(recs: dict) -> dict:
             "total": {"pairs": len(fh) + len(no_gate), "outcome_changes": len(fh_changed) + len(bg_changed)}}
 
 
+def paired_costs(recs: dict) -> list[dict]:
+    """Mean per-task difference in tokens and turns an episode, with a bootstrap 95% interval over tasks."""
+    out = []
+    for c, base in (("gates", "bare"), ("handoff", "gates"), ("full", "handoff"), ("full", "bare")):
+        row = {"config": c, "baseline": base}
+        for name, f in (("tokens", lambda r: r["input_tokens"] + r["output_tokens"]), ("turns", lambda r: r["turns"])):
+            per: dict[str, dict[str, list]] = {c: defaultdict(list), base: defaultdict(list)}
+            for (task, cfg, _), r in recs.items():
+                if cfg in per:
+                    per[cfg][task].append(f(r))
+            diffs = [mean(per[c][t]) - mean(per[base][t]) for t in sorted(per[c]) if t in per[base]]
+            row[name] = [round(x, 2) for x in bootstrap_ci(diffs)]
+        out.append(row)
+    return out
+
+
+def episode_time(results: Path) -> dict:
+    """Summed episode wall time (not elapsed time: the machine was shared and the run restarted twice).
+
+    The first 12 lines of the results file were kept from before the last restart (docs/study.md).
+    """
+    lines = [json.loads(x) for x in results.read_text().splitlines()]
+    return {"summed_episode_hours": round(sum(r["wall_seconds"] for r in lines) / 3600, 2),
+            "summed_episode_hours_after_last_restart": round(sum(r["wall_seconds"] for r in lines[12:]) / 3600, 2),
+            "episodes_after_last_restart": len(lines[12:]),
+            "tokens_total": sum(r["input_tokens"] + r["output_tokens"] for r in lines)}
+
+
 def _call_key(reply: str) -> str:
     action = parse_action(reply)
     return json.dumps([action.get("tool"), action.get("args")], sort_keys=True)
@@ -170,7 +200,7 @@ def failure_modes(recs: dict, eps: dict) -> dict:
 def main(results: Path, packed: Path) -> None:
     recs, eps = load(results, packed)
     out = {"divergence_bare_vs_gates": divergence(recs, eps), "same_condition": same_condition(recs),
-           "failure_modes": failure_modes(recs, eps)}
+           "failure_modes": failure_modes(recs, eps), "paired_costs": paired_costs(recs), "time": episode_time(results)}
     print(json.dumps(out, indent=2))
 
 
